@@ -24,7 +24,14 @@ const configSchema = z
   .superRefine((config, ctx) => {
     const isLocal = config.ENVIRONMENT === "development" || config.ENVIRONMENT === "test";
     if (!isLocal) {
-      for (const key of ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "RESEND_API_KEY"] as const) {
+      // Magic link (Resend) is the sign-in that works everywhere. GitHub OAuth is required only in
+      // production: its app has a single callback host, and each pull request Preview gets its own
+      // host (RIZ-69), so previews sign in by magic link.
+      const required =
+        config.ENVIRONMENT === "production"
+          ? (["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "RESEND_API_KEY"] as const)
+          : (["RESEND_API_KEY"] as const);
+      for (const key of required) {
         if (config[key] === undefined) {
           ctx.addIssue({
             code: "custom",

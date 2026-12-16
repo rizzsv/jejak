@@ -47,6 +47,27 @@ describe("parseConfig", () => {
     );
   });
 
+  it("lets a preview sign in by magic link alone: Resend and https required, GitHub optional", () => {
+    // A GitHub OAuth app has one callback host; pull request Previews each get their own host
+    // (RIZ-69), so GitHub sign-in is a production requirement only. The login page already says
+    // "Login GitHub belum diatur di lingkungan ini." when the provider is not configured.
+    const preview = { ...valid, ENVIRONMENT: "preview" };
+    expect(issuesOf(preview)).toEqual(
+      expect.arrayContaining([
+        "RESEND_API_KEY: required in preview",
+        "BETTER_AUTH_URL: must use https",
+      ]),
+    );
+    expect(issuesOf(preview).join(" ")).not.toContain("GITHUB");
+    expect(
+      issuesOf({
+        ...preview,
+        RESEND_API_KEY: "re_test_only",
+        BETTER_AUTH_URL: "https://pr-12-jejak-preview.example.workers.dev",
+      }),
+    ).toEqual([]);
+  });
+
   it("requires both GitHub values or neither", () => {
     const issues = issuesOf({ ...valid, GITHUB_CLIENT_ID: "abc" });
     expect(issues).toContain(
