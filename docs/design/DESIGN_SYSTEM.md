@@ -55,29 +55,36 @@ production build: there the path shows the normal not-found page. Source:
 4px grid with only these steps: `1`=4, `2`=8, `3`=12, `4`=16, `6`=24, `8`=32, `12`=48 px. Named
 sizes for repeated layout dimensions:
 
-| Token               | Value | Use                                       |
-| ------------------- | ----- | ----------------------------------------- |
-| `control-sm`        | 32px  | Small buttons, icon buttons, menu rows    |
-| `control`           | 36px  | Default buttons, inputs, tabs             |
-| `touch`             | 44px  | Minimum hit area on coarse pointers       |
-| `header`            | 56px  | Mobile top bar                            |
-| `sidebar`           | 240px | Expanded sidebar                          |
-| `sidebar-collapsed` | 56px  | Collapsed sidebar (icons only)            |
-| `drawer`            | 280px | Mobile navigation drawer                  |
-| `command-list`      | 360px | Max height of the command palette results |
+| Token               | Value         | Use                                                               |
+| ------------------- | ------------- | ----------------------------------------------------------------- |
+| `control-sm`        | 32px          | Small buttons, icon buttons, menu rows                            |
+| `control`           | 36px          | Default buttons, inputs, tabs                                     |
+| `touch`             | 44px          | Minimum hit area on coarse pointers                               |
+| `header`            | 56px          | Mobile top bar                                                    |
+| `sidebar`           | 240px         | Expanded sidebar                                                  |
+| `sidebar-collapsed` | 56px          | Collapsed sidebar (icons only)                                    |
+| `drawer`            | 280px         | Mobile navigation drawer                                          |
+| `command-list`      | 360px         | Max height of the command palette results                         |
+| `textarea`          | 176px         | Max height of a growing textarea (about 8 lines), then it scrolls |
+| `panel`             | 480px         | Card panel from 1024px (the version panel uses 768px, `w-3xl`)    |
+| `column`            | 288px         | Kanban column from 640px                                          |
+| `column-mobile`     | 85vw          | Kanban column on phones, so the next column peeks                 |
+| `dialog`            | 100dvh − 32px | Max height of a dialog, which then scrolls inside                 |
+| `editor`            | 60dvh         | Minimum height of the document editor                             |
 
 Density: list rows and menu items 32–36px; Kanban cards 12px padding; page gutters 16px mobile,
 24px desktop.
 
 ## Shape and elevation
 
-| Token        | Value                                                    | Use                                      |
-| ------------ | -------------------------------------------------------- | ---------------------------------------- |
-| `rounded-md` | 6px                                                      | Inputs, buttons, cards, badges           |
-| `rounded-lg` | 8px                                                      | Dialogs, popovers, sheets, palette       |
-| `border`     | 1px `--border`                                           | Region dividers (sidebar, header, cards) |
-| `shadow-sm`  | `0 1px 2px rgb(0 0 0 / .06)`                             | Dragged card (Kanban), raised inputs     |
-| `shadow-md`  | `0 8px 24px -4px rgb(0 0 0 / .16), 0 2px 6px -2px …/.08` | Dropdowns, popovers, dialogs, palette    |
+| Token        | Value                                                    | Use                                                   |
+| ------------ | -------------------------------------------------------- | ----------------------------------------------------- |
+| `rounded-sm` | 4px                                                      | Checkboxes, tab triggers, inline code and small chips |
+| `rounded-md` | 6px                                                      | Inputs, buttons, cards, badges                        |
+| `rounded-lg` | 8px                                                      | Dialogs, popovers, sheets, palette                    |
+| `border`     | 1px `--border`                                           | Region dividers (sidebar, header, cards)              |
+| `shadow-sm`  | `0 1px 2px rgb(0 0 0 / .06)`                             | Dragged card (Kanban), raised inputs                  |
+| `shadow-md`  | `0 8px 24px -4px rgb(0 0 0 / .16), 0 2px 6px -2px …/.08` | Dropdowns, popovers, dialogs, palette                 |
 
 No other radius or shadow exists. No glow, no colored shadow, no blur (lint-enforced).
 

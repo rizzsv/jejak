@@ -46,7 +46,7 @@ behavior the backend will support in that milestone; they are not built yet.
 | Error       | Empty or invalid email: message under the field, focus back to it. Rate limited: wait time, resend disabled with countdown. Network: "Link belum terkirim…". Expired or used link: banner "Link masuk sudah kedaluwarsa atau sudah dipakai…". GitHub failed: banner with email alternative. GitHub not configured: explained under the button |
 | Success     | "Cek email kamu": 15 minutes, single use, "Kirim ulang" after 30s, "Pakai email lain"                                                                                                                                                                                                                                                         |
 
-## Dashboard `/` (Built in part, RIZ-95; the rest waits for M4/M7 APIs)
+## Dashboard `/` (Built in part, RIZ-95)
 
 | Aspect      | Spec                                                                                                                     |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -69,11 +69,13 @@ Built (`apps/web/src/routes/_app/index.tsx`, e2e `dashboard.spec.ts`):
   date) is more than 14 days old. Not a badge, not red.
 - Keyboard: one row in the tab order; ↑ ↓ Home End move, Enter opens the board.
 - Reached from "Semua project" in the sidebar and the command palette; sign-in lands here.
-- Empty state **without** a button, loading skeleton of five rows, error state with "Coba lagi".
+- "Berikutnya: …" under the row: next step of the last commit.
+- "Buat project" in the header and in the empty state opens the create dialog (name, key
+  suggested from the name, color, description); a new project gets five default columns.
+- Loading skeleton of five rows, error state with "Coba lagi".
 
-Waiting for an API (shown nowhere until it exists): "Buat project" and archived projects (RIZ-94),
-next step of the last commit (progress commit API, M7), number of cards In progress (board API,
-M5), sort by name or last change.
+Not built yet: archived projects list (RIZ-94), number of cards In progress, sort by name or last
+change.
 
 ## Project header and tabs `/p/:key` (Built)
 
@@ -86,19 +88,21 @@ M5), sort by name or last change.
 | Not found | Invalid key format, missing or another user's project: "Project tidak ditemukan" + "Kembali ke project"                                         |
 | Error     | Error state with "Coba lagi" (re-runs the loader)                                                                                               |
 
-## Board tab (Built as empty state; MVP M5)
+## Board tab (Built in Phase 2, `board.tsx`, e2e `workflow.spec.ts`)
 
 | Aspect   | Spec                                                                                                                                |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Today    | Empty state "Board belum tersedia", no button                                                                                       |
-| Actions  | Add card (`C`, "+" per column), drag card, keyboard move, open card, filter by label/priority/text, manage columns                  |
+| Actions  | Add card (`C`, "+" per column), drag card, keyboard move, open card, filter by label/priority/text, manage columns (not built)      |
 | Response | Optimistic move, one write; card number `KEY-n`                                                                                     |
 | Loading  | Column skeletons with 3 card skeletons each                                                                                         |
 | Empty    | New project: five default columns, empty column text "Belum ada card di kolom ini." + "Tambah card"                                 |
 | Error    | Load: error state. Move failed: card returns, toast with retry. Filter with no result: "Tidak ada card yang cocok" + "Hapus filter" |
 | Success  | Card stays where dropped after reload                                                                                               |
 
-## Card panel (MVP M5, RIZ-105)
+Column management (RIZ-104) is not built. Dragging is off while a filter is active or the project is
+archived (DECISIONS #62); the banner and filters sit above the columns.
+
+## Card panel (Built in Phase 2, RIZ-105)
 
 Side panel on ≥1024px, full screen below; URL holds the card id so it can be shared and reloaded.
 Fields: title, description (markdown), labels, priority, due date, checklist, linked documents.
@@ -106,7 +110,7 @@ Edits save on blur; a failed save keeps the text and shows "Belum tersimpan" wit
 close button return focus to the card on the board. Archived or deleted card: not-found state
 inside the panel.
 
-## Commit dialog (MVP M7, RIZ-122)
+## Commit dialog (Built in Phase 2, RIZ-122)
 
 | Aspect      | Spec                                                                                              |
 | ----------- | ------------------------------------------------------------------------------------------------- |
@@ -119,22 +123,27 @@ inside the panel.
 | Error       | Field errors; save failure inside the dialog with all text kept                                   |
 | Success     | Toast "Progress tersimpan"                                                                        |
 
-## Progress tab (Built as empty state; MVP M7, RIZ-123)
+Shortcut Shift+C, header button and the palette. The draft is kept per project until saved or
+"Buang draf"; Ctrl/Cmd+Enter saves. Edit and delete only within 24 hours (timeline).
 
-Timeline newest first: date, the four fields, linked card. Loading: three skeleton entries. Empty:
+## Progress tab (Built in Phase 2, RIZ-123)
+
+Timeline newest first, grouped by day: time, the four fields, linked card. Loading: three skeleton entries. Empty:
 "Belum ada commit progress." + "Commit progress". Error: error state with retry.
 
-## "Terakhir kamu di sini" banner (MVP M7, RIZ-124)
+## "Terakhir kamu di sini" banner (Built in Phase 2, RIZ-124)
 
 On the board when the project has a commit: last position, next step, linked card (link), relative
 date. Info style (`info-subtle`, icon). No banner without a commit. If the linked card is gone, the
-banner shows the text without a link.
+banner shows the text without a link. "Tutup" hides it until the next commit.
 
-## Documents tab (Built as empty state; MVP M6)
+## Documents tab (Built in Phase 2, M6 in part)
 
 List per type (PRD, ERD, Docs) with "Buat dokumen". Editor autosaves with a visible status
-("Menyimpan…", "Tersimpan", "Belum tersimpan — Coba lagi"). Version history (RIZ-120) with compare
-and restore. Empty per type: one sentence + "Buat dokumen".
+("Menyimpan…", "Tersimpan", "Belum tersimpan — Coba lagi"). Version history (RIZ-120) with
+preview and restore. Empty per type: one sentence + "Buat dokumen". Built as a Markdown textarea
+with a slash menu and write / split / preview (DECISIONS #61); a stale tab gets a conflict choice
+(#67). Not built: compare two versions side by side, Mermaid/DBML rendering, image upload (#62).
 
 ## Settings (MVP M3, RIZ-91)
 

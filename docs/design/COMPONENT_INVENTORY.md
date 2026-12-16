@@ -28,38 +28,47 @@ semantic tokens, so it works in light and dark without extra classes.
 | CommandMenu   | `command-menu.tsx`     | Projects, tabs of current project, theme                                                         | Ctrl/Cmd+K, empty result                                                      |
 | MagicLinkForm | `magic-link-form.tsx`  | Email form → "Cek email kamu" with resend cooldown                                               | validation, sending, sent, rate limited, failed                               |
 
-RIZ-76 lists 20 base components; 10 exist (Button, Input, Label, Dialog, Sheet, DropdownMenu,
-Command, Tooltip, Skeleton, Avatar). The `<Icon>` wrapper from RIZ-76 does not exist yet; icons use
-`size-4` directly.
+## Built (Phase 2)
+
+| Component                        | File                                     | Variants / API                                                                                   | States covered                                                                      |
+| -------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| Textarea                         | `ui/textarea.tsx`                        | Grows with content up to 176px (`max-h-textarea`), then scrolls                                  | focus, disabled, `aria-invalid`                                                     |
+| Field                            | `ui/field.tsx`                           | Render prop: label + control + hint or error, wires `aria-describedby` and `aria-invalid`        | hint, error, optional marker                                                        |
+| Alert                            | `ui/alert.tsx`                           | `info`, `warning`, `destructive` on `-subtle` backgrounds, with icon                             |                                                                                     |
+| Toaster                          | `ui/toaster.tsx`                         | Sonner, unstyled with token classes, bottom right, close button; errors stay until dismissed     | polite live region, action button (retry)                                           |
+| Select                           | `ui/select.tsx`                          | Radix Select                                                                                     | keyboard, disabled                                                                  |
+| Badge                            | `ui/badge.tsx`                           | Neutral, 12px text                                                                               |                                                                                     |
+| Checkbox                         | `ui/checkbox.tsx`                        | Radix Checkbox, 16px box                                                                         | checked, focus, disabled                                                            |
+| Popover                          | `ui/popover.tsx`                         | 280px (`w-drawer`), `shadow-md`, 8px radius                                                      | Esc, focus return                                                                   |
+| AlertDialog / ConfirmDialog      | `ui/alert-dialog.tsx`                    | Names the object; destructive button last; focus starts on Cancel                                | pending (button loading)                                                            |
+| Tabs                             | `ui/tabs.tsx`                            | Radix Tabs (document types)                                                                      | arrow keys                                                                          |
+| Separator                        | `ui/separator.tsx`                       | 1px `border`                                                                                     |                                                                                     |
+| SidePanelContent                 | `ui/sheet.tsx`                           | Full screen below 1024px, 480px right panel (`w-panel`) from 1024px                              | slide from right, focus trap, Esc, reduced motion                                   |
+| CommitDialog                     | `commit-dialog.tsx`                      | Shift+C or header button; draft kept per project; Ctrl/Cmd+Enter saves; one linked card          | validation, saving, draft restored, archived/locked 409                             |
+| ResumeBanner                     | `resume-banner.tsx`                      | "Terakhir kamu di sini": last position, next step, blocker, linked card; dismiss per commit      | hidden without commits                                                              |
+| CreateProjectDialog              | `create-project-dialog.tsx`              | Name, key suggested from the name until edited, color radios, description                        | duplicate key 409, invalid key                                                      |
+| Markdown                         | `markdown.tsx`, `lib/markdown.ts`        | marked + DOMPurify; links open in a new tab with `noopener`                                      | scripts, styles, forms and iframes removed                                          |
+| BoardView, SortableCard, AddCard | `board/board-view.tsx`, `board-card.tsx` | dnd-kit columns; pointer, touch (250ms hold) and keyboard (Space, arrows, Space) with id-ID text | optimistic move with rollback and retry toast, drag off while filtering or archived |
+| FilterBar                        | `board/filter-bar.tsx`                   | Search, label, priority in the URL                                                               | no match state                                                                      |
+| CardPanel                        | `board/card-panel.tsx`                   | Title, column, priority, due date, labels, description, checklist, documents, archive, delete    | save status with retry, focus returns to the card                                   |
+| MarkdownEditor + slash menu      | `docs/markdown-editor.tsx`               | Textarea combobox; `/` at line start opens a listbox at the caret                                | write, split, preview                                                               |
+| useAutosave                      | `docs/use-autosave.ts`                   | 1s debounce, `baseUpdatedAt`                                                                     | saving, saved, failed with retry, conflict (409), too large (>500 KB)               |
+| VersionPanel                     | `docs/version-panel.tsx`                 | List with author and time, preview, restore with confirm                                         | empty, loading, error                                                               |
+
+RIZ-76 lists 20 base components; 18 exist now. Calendar and ScrollArea do not: the due date uses the
+native date input (DECISIONS #63) and native scrolling has been enough. The `<Icon>` wrapper does
+not exist yet; icons use `size-4` directly.
 
 ## Needed next, by flow
 
-Priority follows the build order the owner set (progress commit → Kanban → documents) and the
-flows in [USER_FLOWS.md](USER_FLOWS.md). P0 = needed by the next milestone that starts, P1 = later
-in the MVP, P2 = after the MVP.
-
-| Component                 | Needed for (flow / Linear)                                                          | Priority | Notes                                                                                   |
-| ------------------------- | ----------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------- |
-| Textarea                  | Commit form (F3, RIZ-122), project description (RIZ-94), card description (RIZ-105) | P0       | Same border/focus/invalid rules as Input; auto-grow up to 8 lines                       |
-| FormField pattern         | Every form                                                                          | P0       | Label + control + help/error text wired with `aria-describedby`; not a new primitive    |
-| Sonner (toast)            | "Progress tersimpan", "Project diarsipkan"                                          | P0       | Bottom right desktop, bottom center mobile; polite live region; no auto-hide for errors |
-| Alert (inline banner)     | "Terakhir kamu di sini" banner (F4, RIZ-124), error banners                         | P0       | `info` / `destructive` / `warning` with `-subtle` backgrounds and an icon               |
-| Popover                   | Link commit to card (RIZ-122), filters, date picker                                 | P0       | Background + `shadow-md`, 8px radius                                                    |
-| AlertDialog               | Archive or delete project (RIZ-94), delete column/card, delete account (RIZ-91)     | P0       | Names the object; destructive button last; focus starts on Cancel                       |
-| Badge                     | Project archived, labels, priority                                                  | P1       | 12px text, 6px radius, neutral by default                                               |
-| Select                    | Priority, document type                                                             | P1       | Radix Select; native `<select>` on touch is acceptable                                  |
-| Checkbox                  | Card checklist (RIZ-101/105)                                                        | P1       | 16px box, 44px hit area on touch                                                        |
-| Calendar / DatePicker     | Card due date (RIZ-105)                                                             | P1       | Monday first, id-ID month names                                                         |
-| ScrollArea                | Board columns, long sidebars                                                        | P1       | Only where native scroll looks wrong; keep keyboard scrolling                           |
-| Separator                 | Menus, panels                                                                       | P1       | 1px `border`                                                                            |
-| Tabs                      | Document types PRD / ERD / Docs (RIZ-112)                                           | P1       | Project tabs are links (routes), not Tabs                                               |
-| KanbanColumn / KanbanCard | Board (RIZ-102/103)                                                                 | P1       | Card: 12px padding, title 14px, ID mono 12px, labels, priority icon                     |
-| Side panel (card detail)  | Card detail (RIZ-105)                                                               | P1       | Sheet from the right on ≥1024px, full screen below                                      |
-| Timeline item             | Progress timeline (RIZ-123)                                                         | P0       | Date, done, last position, next step, blocker, linked card                              |
-| Shortcut help dialog      | `?` dialog (RIZ-97)                                                                 | P1       | Lists every shortcut from one registry                                                  |
-| Editor + slash menu       | Documents (RIZ-113/114)                                                             | P1       | TipTap (ADR 0004, proposed); slash menu reuses Command in a Popover                     |
-| `<Icon>` wrapper          | RIZ-76                                                                              | P1       | Fixes size 16 and stroke; add when the shadcn components are generated                  |
-| Resume card               | Phase 1.5 (RIZ-144)                                                                 | P2       | Not in the MVP                                                                          |
+| Component             | Needed for (flow / Linear)    | Priority | Notes                                                                  |
+| --------------------- | ----------------------------- | -------- | ---------------------------------------------------------------------- |
+| Calendar / DatePicker | Card due date (RIZ-105)       | P1       | Only if the native date input proves insufficient; Monday first, id-ID |
+| ScrollArea            | Board columns, long sidebars  | P1       | Only where native scroll looks wrong; keep keyboard scrolling          |
+| Shortcut help dialog  | `?` dialog (RIZ-97)           | P1       | Lists every shortcut from one registry                                 |
+| Column management     | Rename, add, delete (RIZ-104) | P1       | Not built in Phase 2 (DECISIONS #62)                                   |
+| `<Icon>` wrapper      | RIZ-76                        | P1       | Fixes size 16 and stroke                                               |
+| Resume card           | Phase 1.5 (RIZ-144)           | P2       | Not in the MVP                                                         |
 
 Not planned: carousel, hover card, menubar, navigation menu, slider, toggle, breadcrumb (the PRD
 has no flow that needs them).

@@ -127,6 +127,34 @@ Rate limits (Better Auth, `storage: "database"`, `enabled: true` in every enviro
 
 Security: Hono `secureHeaders` on Worker responses and a `_headers` file for assets. CSP is `default-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`, plus `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. The theme script is a separate file, so CSP needs no `unsafe-inline` for scripts. Hono `csrf()` (Origin check) runs on non-GET `/api/*` routes; none exist yet, but it is wired in now. API JSON responses use `Cache-Control: no-store`.
 
+### Routes added in Phase 2
+
+All under `/api/v1/projects/:key` (session required). `projectScope` loads the project with
+`user_id = session.user.id`: another user's project is **404**, a write to an archived project is
+**409 `conflict`**. Child ids (commits, labels, documents, versions, checklist items) are always
+looked up inside that project, so an id from another project is 404 (or 400 when it is sent in a
+body, such as a label or document id). Error codes: `unauthorized`, `not_found`,
+`validation_failed`, `rate_limited`, `conflict`, `internal`.
+
+| Method              | Path (after `/api/v1/projects`)                   | Notes                                                                                    |
+| ------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| POST                | `/`                                               | Create project; five default columns; duplicate key 409                                  |
+| GET, POST           | `/:key/commits`                                   | Timeline, cursor pages; create (one linked card at most, DECISIONS #59)                  |
+| GET                 | `/:key/commits/latest`                            | Banner                                                                                   |
+| PATCH, DELETE       | `/:key/commits/:id`                               | Only within 24 hours, else 409                                                           |
+| GET                 | `/:key/board`                                     | Columns, cards (with label ids and checklist summary), labels                            |
+| POST                | `/:key/cards`                                     | Number from `project.card_seq` in the same batch                                         |
+| GET, PATCH, DELETE  | `/:key/cards/:number`                             | PATCH fields incl. `labelIds` and `documentIds` (replace the set, DECISIONS #60)         |
+| POST                | `/:key/cards/:number/move`                        | `{ columnId, beforeId?, afterId? }`; position by fractional index (ADR 0005)             |
+| POST                | `/:key/cards/:number/archive`                     |                                                                                          |
+| POST, PATCH, DELETE | `/:key/cards/:number/checklist[/:itemId]`         |                                                                                          |
+| POST, PATCH, DELETE | `/:key/labels[/:id]`                              | Name unique per project (409)                                                            |
+| GET, POST           | `/:key/documents`                                 | `?type=prd\|erd\|doc`                                                                    |
+| GET, PATCH, DELETE  | `/:key/documents/:id`                             | PATCH with `baseUpdatedAt`; stale 409 (#67); content > 500 KB 400; snapshot every 10 min |
+| GET, POST           | `/:key/documents/:id/versions`                    | List; POST saves a version now                                                           |
+| GET                 | `/:key/documents/:id/versions/:versionId`         |                                                                                          |
+| POST                | `/:key/documents/:id/versions/:versionId/restore` | Snapshots the current text first (#66)                                                   |
+
 ## 5. Environment variables
 
 API (`apps/api/.dev.vars`, validated with Zod on the first request in each isolate; if invalid, the response is a generic 500 and the details go to the log):

@@ -7,7 +7,7 @@ flows they rely on. Each step names its screen and components; the states of eve
 
 Every flow has a **happy path** diagram and a separate **error and edge path** diagram. Step status:
 
-- **Built**: works today on `feat/phase-1-foundation`.
+- **Built**: works today on `feat/phase-2-design-system`.
 - **MVP**: in the MVP, built in the milestone named (Linear).
 - **Later**: after the MVP (PRD phase 1.5 or later). Shown only to mark the boundary; not designed
   further here.
@@ -18,17 +18,17 @@ Settings.
 
 ## Flow index
 
-| #   | Flow               | Goal                                          | Status today                                  |
-| --- | ------------------ | --------------------------------------------- | --------------------------------------------- |
-| A   | Authentication     | Get in, stay in, get out                      | Built (magic link, GitHub); Google later      |
-| 1   | First time         | From sign-in to the first card                | Sign-in built; project and board MVP (M4, M5) |
-| 2   | Daily work         | Open a project and move work forward          | Navigation built; board and banner MVP        |
-| 3   | Taking a break     | Leave a progress commit in seconds            | MVP (M7)                                      |
-| 4   | Back after a break | First action within 2 clicks of the dashboard | MVP (M4 dashboard, M7 banner)                 |
-| 5   | Documents          | Write a PRD, insert a diagram, link a card    | MVP (M6)                                      |
-| 6   | Mobile             | Read the last position, write a commit        | Shell built; commit MVP (M7)                  |
-| N   | Project navigation | Move between projects and tabs                | Built                                         |
-| G   | Global interaction | Palette, shortcuts, theme, errors             | Palette and theme built; shortcuts MVP (M4)   |
+| #   | Flow               | Goal                                          | Status today                                                   |
+| --- | ------------------ | --------------------------------------------- | -------------------------------------------------------------- |
+| A   | Authentication     | Get in, stay in, get out                      | Built (magic link, GitHub); Google later                       |
+| 1   | First time         | From sign-in to the first card                | Built (column management not yet)                              |
+| 2   | Daily work         | Open a project and move work forward          | Built                                                          |
+| 3   | Taking a break     | Leave a progress commit in seconds            | Built                                                          |
+| 4   | Back after a break | First action within 2 clicks of the dashboard | Built                                                          |
+| 5   | Documents          | Write a PRD, insert a diagram, link a card    | Built except diagrams (Mermaid/DBML)                           |
+| 6   | Mobile             | Read the last position, write a commit        | Built                                                          |
+| N   | Project navigation | Move between projects and tabs                | Built                                                          |
+| G   | Global interaction | Palette, shortcuts, theme, errors             | Palette, theme, Shift+C and C built; `?` help (RIZ-97) not yet |
 
 ---
 
@@ -90,13 +90,13 @@ flowchart TD
   F --> G["First card in Backlog"]
 ```
 
-| Step | Screen                | Components                                       | System response                                                    | Status                                                  |
-| ---- | --------------------- | ------------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------- |
-| 1    | Login                 | MagicLinkForm                                    | Account created on first verified sign-in                          | Built                                                   |
-| 2    | Dashboard (empty)     | EmptyState + Button "Buat project"               | One sentence, one action                                           | Empty state built without button; button M4 (RIZ-94/98) |
-| 3    | Create project dialog | Dialog, Input (name, key), Textarea, color radio | Key suggested from name, checked unique; Enter submits             | MVP M4 (RIZ-94)                                         |
-| 4    | Board                 | KanbanColumn ×5                                  | Backlog, To do, In progress, Review, Done created with the project | MVP M5 (RIZ-102)                                        |
-| 5    | Board                 | Inline card input                                | Card gets the next number (`KEY-1`), focus stays for the next card | MVP M5 (RIZ-106)                                        |
+| Step | Screen                | Components                                       | System response                                                    | Status                                 |
+| ---- | --------------------- | ------------------------------------------------ | ------------------------------------------------------------------ | -------------------------------------- |
+| 1    | Login                 | MagicLinkForm                                    | Account created on first verified sign-in                          | Built                                  |
+| 2    | Dashboard (empty)     | EmptyState + Button "Buat project"               | One sentence, one action                                           | Built (button opens the create dialog) |
+| 3    | Create project dialog | Dialog, Input (name, key), Textarea, color radio | Key suggested from name, checked unique; Enter submits             | Built (Phase 2)                        |
+| 4    | Board                 | KanbanColumn ×5                                  | Backlog, To do, In progress, Review, Done created with the project | Built (Phase 2)                        |
+| 5    | Board                 | Inline card input                                | Card gets the next number (`KEY-1`), focus stays for the next card | Built (Phase 2)                        |
 
 ### Error and edge paths
 
@@ -127,13 +127,13 @@ flowchart LR
   D -->|Linked PRD| E["Document<br/>(same project)"]
 ```
 
-| Step | Screen     | Components                             | System response                                        | Status           |
-| ---- | ---------- | -------------------------------------- | ------------------------------------------------------ | ---------------- |
-| 1    | Dashboard  | Project rows (name, key, last commit)  | Sorted by last commit, newest first                    | Built (RIZ-95)   |
-| 2    | Board      | Alert banner, KanbanColumn, KanbanCard | Banner shows last commit's position and next step      | MVP M5, M7       |
-| 3    | Board      | dnd-kit, keyboard move                 | Order saved with one write (ADR 0005); survives reload | MVP M5 (RIZ-103) |
-| 4    | Card panel | Sheet (right), Textarea, Badge         | Opens beside the board, URL updates, Esc closes        | MVP M5 (RIZ-105) |
-| 5    | Document   | Editor                                 | Opens the linked document; back returns to the card    | MVP M6 (RIZ-119) |
+| Step | Screen     | Components                             | System response                                        | Status          |
+| ---- | ---------- | -------------------------------------- | ------------------------------------------------------ | --------------- |
+| 1    | Dashboard  | Project rows (name, key, last commit)  | Sorted by last commit, newest first                    | Built (RIZ-95)  |
+| 2    | Board      | Alert banner, KanbanColumn, KanbanCard | Banner shows last commit's position and next step      | Built (Phase 2) |
+| 3    | Board      | dnd-kit, keyboard move                 | Order saved with one write (ADR 0005); survives reload | Built (Phase 2) |
+| 4    | Card panel | Sheet (right), Textarea, Badge         | Opens beside the board, URL updates, Esc closes        | Built (Phase 2) |
+| 5    | Document   | Editor                                 | Opens the linked document; back returns to the card    | Built (Phase 2) |
 
 ### Error and edge paths
 
@@ -161,12 +161,12 @@ flowchart TD
   D --> E["User leaves"]
 ```
 
-| Step | Screen        | Components                                                | System response                                     | Status           |
-| ---- | ------------- | --------------------------------------------------------- | --------------------------------------------------- | ---------------- |
-| 1    | any project   | Shortcut (RIZ-97), Command palette item, header button    | Opens the dialog for the current project            | MVP M7 (RIZ-122) |
-| 2    | Commit dialog | Dialog, Textarea ×4 (blocker optional), Popover card link | In-progress card preselected when there is one      | MVP M7           |
-| 3    | Commit dialog | Button primary, Ctrl/Cmd+Enter                            | Saves, updates the project's last commit time       | MVP M7 (RIZ-121) |
-| 4    | any           | Toast                                                     | "Progress tersimpan"; focus returns to where it was | MVP M7           |
+| Step | Screen        | Components                                                | System response                                     | Status          |
+| ---- | ------------- | --------------------------------------------------------- | --------------------------------------------------- | --------------- |
+| 1    | any project   | Shortcut (RIZ-97), Command palette item, header button    | Opens the dialog for the current project            | Built (Phase 2) |
+| 2    | Commit dialog | Dialog, Textarea ×4 (blocker optional), Popover card link | In-progress card preselected when there is one      | Built (Phase 2) |
+| 3    | Commit dialog | Button primary, Ctrl/Cmd+Enter                            | Saves, updates the project's last commit time       | Built (Phase 2) |
+| 4    | any           | Toast                                                     | "Progress tersimpan"; focus returns to where it was | Built (Phase 2) |
 
 ### Error and edge paths
 
@@ -195,11 +195,11 @@ flowchart LR
   B -->|"Click 2: linked card<br/>or next step"| C["First action<br/>card panel open"]
 ```
 
-| Click | From      | To                            | What makes it possible                                      | Status           |
-| ----- | --------- | ----------------------------- | ----------------------------------------------------------- | ---------------- |
-| 0     | Sign-in   | Dashboard                     | Session lasts; returning users land on `/`                  | Built (session)  |
-| 1     | Dashboard | Board of that project         | Projects sorted by last commit (API already sorts this way) | Built (RIZ-95)   |
-| 2     | Banner    | Linked card in the card panel | Banner shows last position, next step and the linked card   | MVP M7 (RIZ-124) |
+| Click | From      | To                            | What makes it possible                                      | Status          |
+| ----- | --------- | ----------------------------- | ----------------------------------------------------------- | --------------- |
+| 0     | Sign-in   | Dashboard                     | Session lasts; returning users land on `/`                  | Built (session) |
+| 1     | Dashboard | Board of that project         | Projects sorted by last commit (API already sorts this way) | Built (RIZ-95)  |
+| 2     | Banner    | Linked card in the card panel | Banner shows last position, next step and the linked card   | Built (Phase 2) |
 
 Count check: 2 clicks. With the command palette it is Ctrl/Cmd+K, type, Enter, then one click.
 
@@ -228,13 +228,13 @@ flowchart LR
   E --> F["Linked both ways"]
 ```
 
-| Step | Screen    | Components                      | System response                                  | Status               |
-| ---- | --------- | ------------------------------- | ------------------------------------------------ | -------------------- |
-| 1    | Documents | Tabs (PRD, ERD, Docs), list     | Lists documents by type                          | MVP M6 (RIZ-112)     |
-| 2    | Editor    | TipTap editor                   | Autosave with status ("Tersimpan")               | MVP M6 (RIZ-113/115) |
-| 3    | Editor    | Slash menu (Command in Popover) | Inserts heading, table, code, Mermaid, DBML      | MVP M6 (RIZ-114)     |
-| 4    | Editor    | Mermaid / DBML renderer         | Renders in the browser                           | MVP M6 (RIZ-116/117) |
-| 5    | Editor    | Popover card picker             | Card shows the document; document shows the card | MVP M6 (RIZ-119)     |
+| Step | Screen    | Components                      | System response                                  | Status                                       |
+| ---- | --------- | ------------------------------- | ------------------------------------------------ | -------------------------------------------- |
+| 1    | Documents | Tabs (PRD, ERD, Docs), list     | Lists documents by type                          | Built (Phase 2)                              |
+| 2    | Editor    | TipTap editor                   | Autosave with status ("Tersimpan")               | Built as a Markdown textarea (DECISIONS #61) |
+| 3    | Editor    | Slash menu (Command in Popover) | Inserts heading, table, code, Mermaid, DBML      | Built (Phase 2)                              |
+| 4    | Editor    | Mermaid / DBML renderer         | Renders in the browser                           | Not built yet (RIZ-116/117, DECISIONS #62)   |
+| 5    | Editor    | Popover card picker             | Card shows the document; document shows the card | Built from the card panel (#60)              |
 
 ### Error and edge paths
 
@@ -262,11 +262,11 @@ flowchart LR
   D --> E["Toast: saved"]
 ```
 
-| Step | Screen        | Components                       | System response                                  | Status                  |
-| ---- | ------------- | -------------------------------- | ------------------------------------------------ | ----------------------- |
-| 1    | any           | Top bar, Sheet drawer            | Drawer with projects, search, theme, account     | Built                   |
-| 2    | Project       | Header, banner                   | Last commit and next step shown before the board | Header built; banner M7 |
-| 3    | Commit dialog | Dialog full screen, 44px targets | Same fields as desktop                           | MVP M7 (RIZ-125)        |
+| Step | Screen        | Components                       | System response                                  | Status                                       |
+| ---- | ------------- | -------------------------------- | ------------------------------------------------ | -------------------------------------------- |
+| 1    | any           | Top bar, Sheet drawer            | Drawer with projects, search, theme, account     | Built                                        |
+| 2    | Project       | Header, banner                   | Last commit and next step shown before the board | Built (Phase 2)                              |
+| 3    | Commit dialog | Dialog full screen, 44px targets | Same fields as desktop                           | Built as a scrolling dialog, not full screen |
 
 ### Error and edge paths
 
