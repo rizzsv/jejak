@@ -12,17 +12,18 @@
     "dev": "wrangler dev --port 8787",
     "build": "wrangler deploy --dry-run --env=\"\" --outdir dist/worker",
     "build:types": "tsc -p tsconfig.types.json",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p ops",
     "lint": "eslint .",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage.enabled --coverage.provider=istanbul --coverage.include=src/** --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.reporter=html",
+    "test": "vitest run && vitest run -c ops/vitest.config.ts",
+    "test:coverage": "vitest run --coverage.enabled --coverage.provider=istanbul --coverage.include=src/** --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.reporter=html && vitest run -c ops/vitest.config.ts",
     "cf-typegen": "wrangler types",
     "auth:schema": "auth generate --config scripts/auth-schema.config.ts --output ../../packages/db/src/schema/auth.ts --yes",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:preview": "wrangler d1 migrations apply DB --remote --env preview",
     "db:migrate:production": "wrangler d1 migrations apply DB --remote --env production",
     "deploy:preview": "pnpm -C ../web build && wrangler deploy --env preview",
-    "deploy:production": "pnpm -C ../web build && wrangler deploy --env production"
+    "deploy:production": "pnpm -C ../web build && wrangler deploy --env production",
+    "r2:verify": "tsx ops/r2-verify.ts"
   },
   "dependencies": {
     "@hono/zod-validator": "0.9.1",
@@ -35,9 +36,11 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.11.3",
+    "@types/node": "22.20.8",
     "@vaaleant/config": "workspace:*",
     "@vitest/coverage-istanbul": "5.1.2",
     "auth": "1.7.30",
+    "tsx": "4.23.16",
     "typescript": "6.0.3",
     "vitest": "5.1.2",
     "wrangler": "4.173.1"

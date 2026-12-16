@@ -26,6 +26,8 @@ export default defineConfig(async () => {
       }),
     ],
     test: {
+      // ops/ runs in Node with its own config (ops/vitest.config.ts).
+      include: ["test/**/*.test.ts"],
       setupFiles: ["./test/apply-migrations.ts"],
     },
   };
