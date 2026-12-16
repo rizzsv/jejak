@@ -25,9 +25,9 @@
   /* Neutrals (zinc) */
   --background: #ffffff;
   --foreground: #18181b; /* 17.72:1 on background */
-  --surface: #fafafa; /* cards, sidebar, popovers */
+  --surface: #fafafa; /* sidebar, drawer, cards (floating layers use background + shadow) */
   --muted: #f4f4f5; /* hover rows, skeletons, quiet fills */
-  --muted-foreground: #52525b; /* 7.73:1 on background, 7.04:1 on muted */
+  --muted-foreground: #52525b; /* 7.73:1 on background, 7.03:1 on muted */
   --border: #e4e4e7; /* decorative dividers only */
   --input: #71717a; /* 4.83:1, form control boundaries need 3:1 */
 
