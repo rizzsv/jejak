@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { ConfigError, parseConfig } from "../src/config";
+
+const valid = {
+  ENVIRONMENT: "development",
+  BETTER_AUTH_SECRET: "x".repeat(32),
+  BETTER_AUTH_URL: "http://localhost:5173",
+  GITHUB_CLIENT_ID: "",
+  GITHUB_CLIENT_SECRET: "",
+  RESEND_API_KEY: "",
+  MAIL_FROM: "Jejak <login@jejak.test>",
+  BUILD_VERSION: "dev",
+};
+
+function issuesOf(env: Record<string, unknown>): string[] {
+  try {
+    parseConfig(env);
+    return [];
+  } catch (error) {
+    if (error instanceof ConfigError) return error.issues;
+    throw error;
+  }
+}
+
+describe("parseConfig", () => {
+  it("accepts a development config without GitHub or Resend and treats empty strings as unset", () => {
+    const config = parseConfig(valid);
+    expect(config.GITHUB_CLIENT_ID).toBeUndefined();
+    expect(config.RESEND_API_KEY).toBeUndefined();
+  });
+
+  it("rejects a short secret without echoing it", () => {
+    const issues = issuesOf({ ...valid, BETTER_AUTH_SECRET: "short-secret" });
+    expect(issues).toEqual(["BETTER_AUTH_SECRET: must be at least 32 characters"]);
+    expect(issues.join(" ")).not.toContain("short-secret");
+  });
+
+  it("requires GitHub, Resend and https outside development", () => {
+    const issues = issuesOf({ ...valid, ENVIRONMENT: "production" });
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        "GITHUB_CLIENT_ID: required in production",
+        "GITHUB_CLIENT_SECRET: required in production",
+        "RESEND_API_KEY: required in production",
+        "BETTER_AUTH_URL: must use https",
+      ]),
+    );
+  });
+
+  it("requires both GitHub values or neither", () => {
+    const issues = issuesOf({ ...valid, GITHUB_CLIENT_ID: "abc" });
+    expect(issues).toContain(
+      "GITHUB_CLIENT_SECRET: set both GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET, or neither",
+    );
+  });
+
+  it.each(["login@jejak.test", "Jejak <login@jejak.test>"])("accepts MAIL_FROM %s", (from) => {
+    expect(issuesOf({ ...valid, MAIL_FROM: from })).toEqual([]);
+  });
+
+  it.each(["Jejak", "<login@jejak.test>", "a b@c.d"])("rejects MAIL_FROM %j", (from) => {
+    expect(issuesOf({ ...valid, MAIL_FROM: from })[0]).toMatch(/^MAIL_FROM/);
+  });
+
+  it("reports a missing variable by name", () => {
+    const rest: Record<string, unknown> = { ...valid };
+    delete rest.BETTER_AUTH_URL;
+    expect(issuesOf(rest)[0]).toMatch(/^BETTER_AUTH_URL:/);
+  });
+});

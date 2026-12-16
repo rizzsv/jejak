@@ -1,0 +1,14 @@
+{
+  // Emits declaration files only, so apps/web can import `AppType` for the Hono RPC client
+  // without type-checking Worker-only globals in a browser program.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": ".",
+    "outDir": "dist/types",
+    "types": []
+  },
+  "include": ["src", "worker-configuration.d.ts"]
+}

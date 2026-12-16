@@ -1,0 +1,17 @@
+# Copy to .dev.vars (git-ignored) for `wrangler dev`. Never commit real values.
+# Non-secret settings (ENVIRONMENT, BETTER_AUTH_URL, MAIL_FROM, BUILD_VERSION) are in wrangler.jsonc "vars".
+
+# Signs session cookies and tokens. At least 32 characters.
+# Generate: openssl rand -base64 32
+BETTER_AUTH_SECRET=
+
+# GitHub OAuth App (https://github.com/settings/developers -> New OAuth App).
+# Homepage URL: http://localhost:5173
+# Authorization callback URL: http://localhost:5173/api/auth/callback/github
+# Optional in development: leave both empty and the GitHub button reports that it is not configured.
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+
+# Resend API key (https://resend.com/api-keys). Optional in development:
+# when empty, the magic link URL is written to the `wrangler dev` log instead of being emailed.
+RESEND_API_KEY=

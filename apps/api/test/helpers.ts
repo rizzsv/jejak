@@ -1,0 +1,88 @@
+import * as schema from "@vaaleant/db";
+import { drizzle } from "drizzle-orm/d1";
+import { eq } from "drizzle-orm";
+import { env } from "cloudflare:workers";
+import { expect } from "vitest";
+import { createApp } from "../src/app";
+import type { MagicLinkMessage } from "../src/mailer";
+
+export const APP_ORIGIN = "http://localhost:5173";
+
+export const db = drizzle(env.DB, { schema });
+
+let counter = 0;
+/** Unique per call so tests never share rate-limit buckets or rows. */
+export function unique(prefix: string): string {
+  counter += 1;
+  return `${prefix}-${Date.now().toString(36)}-${counter}`;
+}
+
+export function uniqueIp(): string {
+  counter += 1;
+  return `10.${(counter >> 16) & 255}.${(counter >> 8) & 255}.${counter & 255}`;
+}
+
+/** App wired like production except the mailer, which records magic links instead of sending. */
+export function createTestApp() {
+  const outbox: MagicLinkMessage[] = [];
+  const app = createApp({
+    createMailer: () => ({
+      sendMagicLink: (message) => {
+        outbox.push(message);
+        return Promise.resolve();
+      },
+    }),
+  });
+
+  function request(path: string, init: RequestInit & { ip?: string } = {}, bindings: Env = env) {
+    const headers = new Headers(init.headers);
+    if (!headers.has("Origin")) headers.set("Origin", APP_ORIGIN);
+    headers.set("cf-connecting-ip", init.ip ?? uniqueIp());
+    return app.request(path, { ...init, headers }, bindings);
+  }
+
+  function requestMagicLink(email: string, ip?: string) {
+    return request("/api/auth/sign-in/magic-link", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, callbackURL: "/" }),
+      ...(ip === undefined ? {} : { ip }),
+    });
+  }
+
+  /** Signs in through the real magic link flow and returns the Cookie header to reuse. */
+  async function signIn(email: string): Promise<{ cookie: string; userId: string }> {
+    const sent = await requestMagicLink(email);
+    expect(sent.status).toBe(200);
+    const message = outbox.findLast((item) => item.to === email);
+    if (message === undefined) throw new Error(`No magic link captured for ${email}`);
+
+    const link = new URL(message.url);
+    const verified = await request(link.pathname + link.search, { redirect: "manual" });
+    expect(verified.status).toBe(302);
+    const cookie = verified.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .filter((value): value is string => value !== undefined && value.includes("session_token"))
+      .join("; ");
+    expect(cookie).not.toBe("");
+
+    const found = await db.query.user.findFirst({ where: eq(schema.user.email, email) });
+    if (found === undefined) throw new Error(`User ${email} was not created`);
+    return { cookie, userId: found.id };
+  }
+
+  return { app, outbox, request, requestMagicLink, signIn };
+}
+
+export async function insertProject(
+  userId: string,
+  values: Partial<typeof schema.project.$inferInsert> & { key: string },
+) {
+  const [row] = await db
+    .insert(schema.project)
+    .values({ userId, name: `Project ${values.key}`, ...values })
+    .returning();
+  if (row === undefined) throw new Error("insert returned no row");
+  return row;
+}
