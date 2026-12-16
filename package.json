@@ -19,7 +19,8 @@
     "db:migrate:preview": "pnpm -C apps/api db:migrate:preview",
     "db:migrate:production": "pnpm -C apps/api db:migrate:production",
     "db:seed": "pnpm -C packages/db db:seed",
-    "prepare": "husky"
+    "prepare": "husky",
+    "e2e": "pnpm -C apps/web e2e"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
