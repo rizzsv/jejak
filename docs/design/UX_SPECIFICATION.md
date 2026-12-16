@@ -19,7 +19,8 @@ behavior the backend will support in that milestone; they are not built yet.
    Skeletons take the shape of the content, never a full-page spinner. Buttons that submit show a spinner inside and keep their label.
 4. **Errors.** Plain Indonesian saying what failed and what to do, from `strings.ts`. API error codes
    map to copy: `validation_failed` → field errors, `rate_limited` → wait time from `Retry-After`,
-   `not_found` → not-found state, `unauthorized` → Login with `next`, network failure →
+   `not_found` → not-found state, `unauthorized` → Login with `next`, `reauthentication_required` →
+   "sign in again" with a button, network failure →
    "Tidak bisa terhubung ke server. Cek koneksi kamu." User input is never cleared by an error.
 5. **Success.** Inline change is the confirmation (the card moves, the row updates). A toast only
    when the result is not visible where the user is (commit saved, project archived).
@@ -145,17 +146,23 @@ preview and restore. Empty per type: one sentence + "Buat dokumen". Built as a M
 with a slash menu and write / split / preview (DECISIONS #61); a stale tab gets a conflict choice
 (#67). Not built: compare two versions side by side, Mermaid/DBML rendering, image upload (#62).
 
-## Settings (MVP M3, RIZ-91)
+## Settings (MVP M3, RIZ-91, Built)
 
-Profile (name, avatar), theme, sign out, delete account (AlertDialog naming the consequences; the
-account and all projects are removed). Not built.
+Route `/settings`, opened from the user menu. One column of bordered sections:
+
+| Section        | Spec                                                                                                                                                                                                                        |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Profile        | Avatar (from GitHub or Google, initials otherwise), display name (1 to 80 characters, field errors inline, toast "Nama tampilan disimpan."), email read-only with a hint that it is the sign-in identity                    |
+| Theme          | Light, dark, follow system; saved on this device                                                                                                                                                                            |
+| Sessions       | Sign out here; "Keluar dari semua perangkat" behind a confirm dialog revokes every session, this one included                                                                                                               |
+| Delete account | Danger-bordered section naming everything that goes. The dialog asks for the account email; the destructive button stays disabled until it matches. A session older than a day gets "Masuk ulang" instead of deleting (#76) |
 
 ## Global elements (Built)
 
-| Element          | Spec                                                                                                                                                                                                         |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Sidebar          | Projects (active ones), search button opening the palette, user menu (theme, version, sign out). Loading: skeleton rows. Error: "Daftar project gagal dimuat." with retry. Empty: "Belum ada project aktif." |
-| Mobile top bar   | Menu button (44px) opening the drawer, app name                                                                                                                                                              |
-| Command palette  | Ctrl/Cmd+K. Groups: projects, tabs of the current project, theme. Empty result: "Tidak ada yang cocok."                                                                                                      |
-| Page not found   | Unknown URL: "Halaman tidak ditemukan" + "Ke beranda"                                                                                                                                                        |
-| Unexpected error | "Ada yang tidak beres" + retry                                                                                                                                                                               |
+| Element          | Spec                                                                                                                                                                                                                   |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sidebar          | Projects (active ones), search button opening the palette, user menu (Settings, theme, version, sign out). Loading: skeleton rows. Error: "Daftar project gagal dimuat." with retry. Empty: "Belum ada project aktif." |
+| Mobile top bar   | Menu button (44px) opening the drawer, app name                                                                                                                                                                        |
+| Command palette  | Ctrl/Cmd+K. Groups: projects, tabs of the current project, theme. Empty result: "Tidak ada yang cocok."                                                                                                                |
+| Page not found   | Unknown URL: "Halaman tidak ditemukan" + "Ke beranda"                                                                                                                                                                  |
+| Unexpected error | "Ada yang tidak beres" + retry                                                                                                                                                                                         |

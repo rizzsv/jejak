@@ -125,7 +125,7 @@ Ownership: every query filters on `project.user_id = session.user.id` inside the
 
 Rate limits (Better Auth, `storage: "database"`, `enabled: true` in every environment): global 100 requests / 10 s per IP; `/sign-in/magic-link` 3 / 60 s; `/sign-in/social` 10 / 60 s; `/magic-link/verify` 10 / 60 s. The IP comes from `cf-connecting-ip`.
 
-Security: Hono `secureHeaders` on Worker responses and a `_headers` file for assets. CSP is `default-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`, plus `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. The theme script is a separate file, so CSP needs no `unsafe-inline` for scripts. Hono `csrf()` (Origin check) runs on non-GET `/api/*` routes; none exist yet, but it is wired in now. API JSON responses use `Cache-Control: no-store`.
+Security: Hono `secureHeaders` on Worker responses and a `_headers` file for assets. CSP is `default-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com https://lh3.googleusercontent.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`, plus `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. The theme script is a separate file, so CSP needs no `unsafe-inline` for scripts. Hono `csrf()` (Origin check) runs on non-GET `/api/*` routes; none exist yet, but it is wired in now. API JSON responses use `Cache-Control: no-store`.
 
 ### Routes added in Phase 2
 
@@ -134,7 +134,7 @@ All under `/api/v1/projects/:key` (session required). `projectScope` loads the p
 **409 `conflict`**. Child ids (commits, labels, documents, versions, checklist items) are always
 looked up inside that project, so an id from another project is 404 (or 400 when it is sent in a
 body, such as a label or document id). Error codes: `unauthorized`, `not_found`,
-`validation_failed`, `rate_limited`, `conflict`, `internal`.
+`validation_failed`, `rate_limited`, `conflict`, `reauthentication_required`, `internal`.
 
 | Method              | Path (after `/api/v1/projects`)                   | Notes                                                                                    |
 | ------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -154,6 +154,20 @@ body, such as a label or document id). Error codes: `unauthorized`, `not_found`,
 | GET, POST           | `/:key/documents/:id/versions`                    | List; POST saves a version now                                                           |
 | GET                 | `/:key/documents/:id/versions/:versionId`         |                                                                                          |
 | POST                | `/:key/documents/:id/versions/:versionId/restore` | Snapshots the current text first (#66)                                                   |
+
+### Routes added in Phase 3
+
+All under `/api/v1/account` (session required, the user is always the session's user):
+
+| Method | Path      | Input                                 | Output                       | Errors                                                                                 |
+| ------ | --------- | ------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------- |
+| GET    | `/`       |                                       | `{ id, name, email, image }` | 401                                                                                    |
+| PATCH  | `/`       | `{ name }` (trimmed, 1 to 80)         | the renamed account          | 400 `validation_failed` with `fields.name`, 401, 429                                   |
+| POST   | `/delete` | `{ email }` (the account's, any case) | 204, session cookie cleared  | 400 `validation_failed` with `fields.email`, 401, 403 `reauthentication_required`, 429 |
+
+Sign-in now also offers Google (`/api/auth/sign-in/social` with `provider: "google"`), and
+`/api/auth/revoke-sessions` signs out everywhere. Every `/api/v1` write is limited to 120 per
+minute per user (429 `rate_limited` with `Retry-After`, DECISIONS #75).
 
 ## 5. Environment variables
 

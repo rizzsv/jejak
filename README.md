@@ -157,6 +157,8 @@ and `wrangler secret put` in Cloudflare. Everything is validated with Zod on eac
 | `BETTER_AUTH_SECRET`   | secret | yes                 | 32+ random characters                            |
 | `GITHUB_CLIENT_ID`     | secret | production          | Set together with the secret; optional elsewhere |
 | `GITHUB_CLIENT_SECRET` | secret | production          |                                                  |
+| `GOOGLE_CLIENT_ID`     | secret | production          | Set together with the secret; optional elsewhere |
+| `GOOGLE_CLIENT_SECRET` | secret | production          |                                                  |
 | `RESEND_API_KEY`       | secret | preview, production |                                                  |
 
 The web app has one optional dev-only setting, `API_DEV_ORIGIN` (see `apps/web/.env.example`).

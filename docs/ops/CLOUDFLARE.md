@@ -126,7 +126,7 @@ plan, but **check billing first** (see "Free tier" below). Each step needs the o
    reports the version, and the PR gets the comment.
 
 Production follows the same steps with `jejak-production` / `jejak-files-production`,
-`wrangler secret put … --env production` (plus `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`),
+`wrangler secret put … --env production` (plus `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`),
 a decided domain for `BETTER_AUTH_URL` and `MAIL_FROM`, and `pnpm r2:verify jejak-files-production`.
 There is no production workflow. A production deploy is a manual, approved step.
 
