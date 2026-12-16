@@ -32,6 +32,8 @@ export const projectSchema = z.object({
   color: tagColorSchema,
   status: projectStatusSchema,
   lastCommitAt: z.iso.datetime().nullable(),
+  /** "Langkah berikutnya" of the newest progress commit, for the dashboard (RIZ-124). */
+  lastNextStep: z.string().nullable(),
   createdAt: z.iso.datetime(),
 });
 export type Project = z.infer<typeof projectSchema>;
@@ -56,3 +58,45 @@ export const projectListResponseSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 export type ProjectListResponse = z.infer<typeof projectListResponseSchema>;
+
+export const PROJECT_NAME_MAX = 80;
+
+export const createProjectInputSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Nama project wajib diisi.")
+    .max(PROJECT_NAME_MAX, `Nama maksimal ${String(PROJECT_NAME_MAX)} karakter.`),
+  /** Generated from the name when empty (RIZ-92). */
+  key: projectKeySchema.optional(),
+  color: tagColorSchema.default("slate"),
+});
+export type CreateProjectInput = z.input<typeof createProjectInputSchema>;
+
+/** Default board columns of a new project, in order (RIZ-92). */
+export const DEFAULT_COLUMN_NAMES = ["Backlog", "To do", "In progress", "Review", "Done"] as const;
+
+/**
+ * Key suggestion from a project name: initials of up to five words ("Vaaleant Web" → "VW"), or
+ * the first letters of a single word ("Jejak" → "JEJ"). Letters and digits only; null when the
+ * name has no usable letter at the start.
+ */
+export function suggestProjectKey(name: string): string | null {
+  const words = name
+    .normalize("NFD")
+    .replace(/[^A-Za-z0-9\s]/g, "")
+    .toUpperCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  const first = words[0];
+  if (first === undefined) return null;
+  const key =
+    words.length === 1
+      ? first.slice(0, 3)
+      : words
+          .map((word) => word[0])
+          .join("")
+          .slice(0, 5);
+  const padded = key.length < 2 ? (first + "X").slice(0, 2) : key;
+  return projectKeySchema.safeParse(padded).success ? padded : null;
+}

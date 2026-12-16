@@ -1,7 +1,9 @@
-import { project } from "@vaaleant/db";
+import { boardColumn, createId, project } from "@vaaleant/db";
 import type { ProjectRow } from "@vaaleant/db";
-import type { Project, ProjectListResponse, ProjectStatus } from "@vaaleant/shared";
-import { and, desc, eq, isNull, lt, or } from "drizzle-orm";
+import { DEFAULT_COLUMN_NAMES, suggestProjectKey } from "@vaaleant/shared";
+import type { Project, ProjectListResponse, ProjectStatus, TagColor } from "@vaaleant/shared";
+import { and, desc, eq, getTableColumns, isNull, lt, or, sql } from "drizzle-orm";
+import { generateNKeysBetween } from "fractional-indexing";
 import type { Database } from "../app-env";
 import { encodeProjectCursor } from "./project-cursor";
 import type { ProjectCursor } from "./project-cursor";
@@ -11,7 +13,18 @@ import type { ProjectCursor } from "./project-cursor";
  * project.user_id in the same query (RIZ-88), so a route cannot forget the ownership check.
  */
 
-function toProject(row: ProjectRow): Project {
+/** Next step of the newest commit, as a correlated subquery: no extra query per project (RIZ-95). */
+// Written as plain SQL on purpose: in a single-table select Drizzle renders column references
+// without their table name, which would turn "project"."id" into the commit's own id.
+const lastNextStep = sql<string | null>`(
+  SELECT pc.next_step FROM progress_commit pc
+  WHERE pc.project_id = "project"."id"
+  ORDER BY pc.created_at DESC, pc.id DESC LIMIT 1
+)`.as("last_next_step");
+
+const projectColumns = { ...getTableColumns(project), lastNextStep };
+
+function toProject(row: ProjectRow & { lastNextStep: string | null }): Project {
   return {
     id: row.id,
     key: row.key,
@@ -20,6 +33,7 @@ function toProject(row: ProjectRow): Project {
     color: row.color,
     status: row.status,
     lastCommitAt: row.lastCommitAt?.toISOString() ?? null,
+    lastNextStep: row.lastNextStep,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -43,7 +57,7 @@ export async function listProjects(
   query: { status: ProjectStatus; limit: number; cursor?: ProjectCursor | undefined },
 ): Promise<ProjectListResponse> {
   const rows = await db
-    .select()
+    .select(projectColumns)
     .from(project)
     .where(
       and(
@@ -73,8 +87,53 @@ export async function getProjectByKey(
   userId: string,
   key: string,
 ): Promise<Project | null> {
-  const row = await db.query.project.findFirst({
+  const [row] = await db
+    .select(projectColumns)
+    .from(project)
+    .where(and(eq(project.userId, userId), eq(project.key, key)))
+    .limit(1);
+  return row === undefined ? null : toProject(row);
+}
+
+export type CreateProjectResult =
+  { kind: "ok"; value: Project } | { kind: "key_taken"; key: string } | { kind: "no_key" };
+
+/**
+ * Creates a project and its five default columns in one D1 batch (RIZ-92), so a project never
+ * exists without a board. The key comes from the input or is suggested from the name.
+ */
+export async function createProject(
+  db: Database,
+  userId: string,
+  input: { name: string; key?: string | undefined; color: TagColor },
+): Promise<CreateProjectResult> {
+  const key = input.key ?? suggestProjectKey(input.name);
+  if (key === null) return { kind: "no_key" };
+  const taken = await db.query.project.findFirst({
+    columns: { id: true },
     where: and(eq(project.userId, userId), eq(project.key, key)),
   });
-  return row === undefined ? null : toProject(row);
+  if (taken !== undefined) return { kind: "key_taken", key };
+
+  const id = createId();
+  const positions = generateNKeysBetween(null, null, DEFAULT_COLUMN_NAMES.length);
+  try {
+    await db.batch([
+      db.insert(project).values({ id, userId, key, name: input.name, color: input.color }),
+      db.insert(boardColumn).values(
+        DEFAULT_COLUMN_NAMES.map((name, index) => ({
+          projectId: id,
+          name,
+          position: positions[index] ?? `a${String(index)}`,
+        })),
+      ),
+    ]);
+  } catch (error) {
+    // Two requests with the same key at once: the unique index decides, the loser gets 409.
+    if (String(error).includes("UNIQUE")) return { kind: "key_taken", key };
+    throw error;
+  }
+  const created = await getProjectByKey(db, userId, key);
+  if (created === null) throw new Error("project insert returned no row");
+  return { kind: "ok", value: created };
 }

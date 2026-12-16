@@ -30,6 +30,7 @@
     "@vaaleant/shared": "workspace:*",
     "better-auth": "1.7.30",
     "drizzle-orm": "0.45.4",
+    "fractional-indexing": "4.0.0",
     "hono": "4.13.27",
     "zod": "4.6.7"
   },

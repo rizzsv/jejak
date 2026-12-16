@@ -1,5 +1,8 @@
 export * from "./errors";
 export * from "./health";
+export * from "./board";
+export * from "./document";
+export * from "./progress";
 export * from "./project";
 export type {
   BoardColumnRow,
