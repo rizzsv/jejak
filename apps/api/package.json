@@ -23,7 +23,9 @@
     "db:migrate:production": "wrangler d1 migrations apply DB --remote --env production",
     "deploy:preview": "pnpm -C ../web build && wrangler deploy --env preview",
     "deploy:production": "pnpm -C ../web build && wrangler deploy --env production",
-    "r2:verify": "tsx ops/r2-verify.ts"
+    "r2:verify": "tsx ops/r2-verify.ts",
+    "preview:check": "tsx ops/preview-check.ts",
+    "preview:smoke": "tsx ops/preview-smoke.ts"
   },
   "dependencies": {
     "@hono/zod-validator": "0.9.1",
