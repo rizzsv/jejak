@@ -27,6 +27,22 @@ const forbiddenClassPatterns = [
     pattern: String.raw`(^|\s)[!a-z0-9:-]*font-(bold|extrabold|black)(?=\s|$)`,
     message: "Font weight above 600 is not allowed (PRD typography).",
   },
+  {
+    // Anti AI slop rule 1: bg-gradient-to-r, bg-linear-*, bg-radial, bg-conic-*.
+    pattern: String.raw`(^|\s)[!a-z0-9:-]*bg-(gradient|linear|radial|conic)(-[a-z0-9/.-]+)?(?=\s|$)`,
+    message: "Gradients are not allowed (anti AI slop rule 1). Use a flat token color.",
+  },
+  {
+    // Anti AI slop rule 2: glassmorphism and decorative blur. A bare "blur" is only matched with a
+    // variant (hover:blur) so the word in UI copy is not flagged.
+    pattern: String.raw`(^|\s)([!a-z0-9:-]*(backdrop-[a-z0-9-]+|blur-[a-z0-9]+)|[!a-z0-9-]*:blur)(?=\s|$)`,
+    message: "Backdrop filters and blur are not allowed (anti AI slop rule 2).",
+  },
+  {
+    // Anti AI slop rule 2: glow. Shadows exist only as shadow-sm/md on floating elements.
+    pattern: String.raw`(^|\s)[!a-z0-9:-]*(drop-shadow|text-shadow|shadow-glow|shadow-(primary|accent|destructive|success|warning|info|ring|tag-[a-z]+|foreground))(-[a-z0-9.-]+)?(\/[0-9]+)?(?=\s|$)`,
+    message: "Glow and colored shadows are not allowed (anti AI slop rule 2).",
+  },
 ];
 
 const forbiddenClassSelectors = forbiddenClassPatterns.flatMap(({ pattern, message }) => [
