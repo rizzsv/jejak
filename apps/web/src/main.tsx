@@ -1,7 +1,7 @@
 import "./styles/app.css";
 import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { TooltipProvider } from "./components/ui/misc";
 import { ApiRequestError } from "./lib/api";
@@ -45,6 +45,15 @@ declare module "@tanstack/react-router" {
   }
 }
 
+// Loaded only by the dev server; the production bundle never includes the devtools.
+const QueryDevtools = import.meta.env.DEV
+  ? lazy(() =>
+      import("@tanstack/react-query-devtools").then((module) => ({
+        default: module.ReactQueryDevtools,
+      })),
+    )
+  : null;
+
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("Missing #root element in index.html.");
 
@@ -55,6 +64,11 @@ createRoot(rootElement).render(
         <TooltipProvider delayDuration={400}>
           <RouterProvider router={router} />
         </TooltipProvider>
+        {QueryDevtools ? (
+          <Suspense fallback={null}>
+            <QueryDevtools buttonPosition="bottom-right" />
+          </Suspense>
+        ) : null}
       </QueryClientProvider>
     </ThemeProvider>
   </StrictMode>,

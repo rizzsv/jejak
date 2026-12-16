@@ -28,6 +28,9 @@
   --success: #15803d; /* 5.02:1 */
   --warning: #92400e; /* 7.09:1 */
   --overlay: rgb(9 9 11 / 0.5);
+  /* Motion (RIZ-75): 120-200 ms ease-out; durations drop to ~0 under prefers-reduced-motion. */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
 }
 
 .dark {
@@ -112,12 +115,12 @@
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
-  --animate-fade-in: fade-in 200ms var(--ease-out);
-  --animate-fade-out: fade-out 120ms var(--ease-out);
-  --animate-pop-in: pop-in 200ms var(--ease-out);
-  --animate-pop-out: pop-out 120ms var(--ease-out);
-  --animate-slide-in-left: slide-in-left 200ms var(--ease-out);
-  --animate-slide-out-left: slide-out-left 120ms var(--ease-out);
+  --animate-fade-in: fade-in var(--duration-base) var(--ease-out);
+  --animate-fade-out: fade-out var(--duration-fast) var(--ease-out);
+  --animate-pop-in: pop-in var(--duration-base) var(--ease-out);
+  --animate-pop-out: pop-out var(--duration-fast) var(--ease-out);
+  --animate-slide-in-left: slide-in-left var(--duration-base) var(--ease-out);
+  --animate-slide-out-left: slide-out-left var(--duration-fast) var(--ease-out);
   --animate-spin: spin 800ms linear infinite;
   --animate-pulse: pulse 1600ms ease-in-out infinite;
 
@@ -208,7 +211,7 @@
 
 @utility transition-fast {
   transition-property: color, background-color, border-color, opacity, box-shadow, transform;
-  transition-duration: 120ms;
+  transition-duration: var(--duration-fast);
   transition-timing-function: var(--ease-out);
 }
 
