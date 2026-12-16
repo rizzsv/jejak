@@ -80,12 +80,15 @@ export function MarkdownEditor({
     const element = area.current;
     if (!element || !slash) return;
     const result = applyBlock(value, slash.start, element.selectionStart, block);
+    // Write the text and caret into the textarea now, inside this key or mouse event. Moving the
+    // caret later (next frame) raced with fast typing: a key pressed in between landed at the end
+    // and the late caret move put the following keys before it ("# rutan cardU" on WebKit). When
+    // React then renders the same value it leaves the DOM, and the caret, alone.
+    element.value = result.text;
+    element.setSelectionRange(result.caret, result.caret);
+    element.focus();
     onChange(result.text);
     setSlash(null);
-    requestAnimationFrame(() => {
-      element.focus();
-      element.setSelectionRange(result.caret, result.caret);
-    });
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
