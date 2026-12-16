@@ -24,7 +24,11 @@ test("project, board, card panel, commit, timeline, documents and isolation", as
 }, testInfo) => {
   const mobile = testInfo.project.name === "mobile-webkit";
   const key = mobile ? "WFM" : "WFD";
-  await signIn(page, e2eEmail(testInfo.project.name, "workflow"));
+  // One user per attempt, removed before it starts: a retry never inherits the failed attempt's
+  // project, cards or documents (global setup also removes them before every run).
+  const email = e2eEmail(testInfo.project.name, `workflow-${String(testInfo.retry)}`);
+  queryLocalD1(`DELETE FROM user WHERE email = '${email}'`);
+  await signIn(page, email);
 
   // Dashboard: no projects yet, create one (RIZ-92).
   await expect(page.getByRole("heading", { name: "Belum ada project" })).toBeVisible();
@@ -65,8 +69,16 @@ test("project, board, card panel, commit, timeline, documents and isolation", as
   const second = page.getByRole("button", { name: `${key}-2 Card kedua` });
   await second.focus();
   await page.keyboard.press("Space");
+  // dnd-kit starts listening for arrow keys one task after the drag starts (KeyboardSensor attaches
+  // its keydown listener in a setTimeout), so wait for the picked-up state before moving, and for
+  // the card to have moved up before dropping. A person cannot type fast enough to hit this.
+  await expect(second).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("ArrowUp");
+  await expect
+    .poll(() => second.evaluate((node) => new DOMMatrix(getComputedStyle(node).transform).m42))
+    .toBeLessThan(0);
   await page.keyboard.press("Space");
+  await expect(second).not.toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => columnCards(page, "Backlog")).toEqual(["2", "1"]);
   await page.reload();
   await expect.poll(() => columnCards(page, "Backlog")).toEqual(["2", "1"]);
