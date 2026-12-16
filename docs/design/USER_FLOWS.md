@@ -303,17 +303,18 @@ redirects to the board, 404 for another user's project (never 403).
 
 ## G. Global interaction
 
-| Interaction               | Trigger                    | Result                                                     | Status           |
-| ------------------------- | -------------------------- | ---------------------------------------------------------- | ---------------- |
-| Command palette           | Ctrl/Cmd+K, sidebar search | Projects, tabs of the current project, theme               | Built (RIZ-96)   |
-| Palette: new card, commit | Ctrl/Cmd+K                 | Adds "Buat card" and "Commit progress"                     | MVP M5, M7       |
-| Collapse sidebar          | `[`                        | Sidebar 240 ↔ 56px, remembered                             | Built            |
-| Shortcuts list            | `?`                        | Dialog listing every shortcut                              | MVP M4 (RIZ-97)  |
-| New card                  | `C` on the board           | Inline card input                                          | MVP M5 (RIZ-106) |
-| Theme                     | User menu, palette         | Light, dark, system; no flash on reload                    | Built            |
-| Skip link                 | Tab on page load           | "Lewati ke konten" jumps to main                           | Built            |
-| Offline / server error    | any request                | Error state with "Coba lagi"; nothing pretends to be saved | Built (pattern)  |
-| Session expired           | any request returns 401    | Login with `next`                                          | Built (guard)    |
-| Global search             | —                          | Search across cards, documents, commits                    | Later (RIZ-145)  |
-| Resume card               | —                          | Automatic summary after a long break                       | Later (RIZ-144)  |
-| Notifications, team       | —                          | —                                                          | Later (phase 3)  |
+| Interaction            | Trigger                    | Result                                                     | Status           |
+| ---------------------- | -------------------------- | ---------------------------------------------------------- | ---------------- |
+| Command palette        | Ctrl/Cmd+K, sidebar search | Projects, tabs of the current project, theme               | Built (RIZ-96)   |
+| Palette: commit        | Ctrl/Cmd+K                 | "Commit progress" opens the commit dialog                  | Built (RIZ-122)  |
+| Palette: new card      | Ctrl/Cmd+K                 | "Card baru" with project and column choice                 | MVP M5 (RIZ-106) |
+| Collapse sidebar       | `[`                        | Sidebar 240 ↔ 56px, remembered                             | Built            |
+| Shortcuts list         | `?`                        | Dialog listing every shortcut                              | MVP M4 (RIZ-97)  |
+| New card               | `C` on the board           | Inline card input                                          | Built (RIZ-106)  |
+| Theme                  | User menu, palette         | Light, dark, system; no flash on reload                    | Built            |
+| Skip link              | Tab on page load           | "Lewati ke konten" jumps to main                           | Built            |
+| Offline / server error | any request                | Error state with "Coba lagi"; nothing pretends to be saved | Built (pattern)  |
+| Session expired        | any request returns 401    | Login with `next`                                          | Built (guard)    |
+| Global search          | —                          | Search across cards, documents, commits                    | Later (RIZ-145)  |
+| Resume card            | —                          | Automatic summary after a long break                       | Later (RIZ-144)  |
+| Notifications, team    | —                          | —                                                          | Later (phase 3)  |
