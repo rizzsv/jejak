@@ -61,7 +61,7 @@ function ProjectLayout() {
               key={tab.to}
               to={tab.to}
               params={{ projectKey }}
-              className="flex h-control tap-target items-center gap-2 border-b-2 border-transparent text-base text-muted-foreground transition-fast hover:text-foreground data-[status=active]:border-accent data-[status=active]:font-medium data-[status=active]:text-foreground"
+              className="flex h-control tap-target items-center gap-2 border-b-2 border-transparent text-base text-muted-foreground transition-fast hover:text-foreground data-[status=active]:border-primary data-[status=active]:font-medium data-[status=active]:text-foreground"
             >
               <tab.icon className="size-4" aria-hidden="true" />
               {tab.label}

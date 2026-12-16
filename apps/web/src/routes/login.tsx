@@ -55,7 +55,10 @@ function LoginPage() {
         </div>
 
         {callbackError ? (
-          <p role="alert" className="rounded-md border border-danger px-3 py-2 text-sm text-danger">
+          <p
+            role="alert"
+            className="rounded-md border border-destructive px-3 py-2 text-sm text-destructive"
+          >
             {callbackError}
           </p>
         ) : null}
@@ -70,7 +73,7 @@ function LoginPage() {
             {strings.login.github}
           </Button>
           {githubError ? (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-sm text-destructive">
               {githubError}
             </p>
           ) : null}

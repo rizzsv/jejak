@@ -20,7 +20,7 @@ export function ErrorState({
 }) {
   return (
     <div role="alert" className="flex flex-col items-start gap-3 p-4">
-      <p className="flex items-center gap-2 text-base text-danger">
+      <p className="flex items-center gap-2 text-base text-destructive">
         <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
         {message}
       </p>
