@@ -2,6 +2,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 import { DialogOverlay } from "./dialog";
+import { useReturnFocus } from "./use-return-focus";
 
 /** Left drawer built on Dialog: focus trap, Esc to close, scroll lock come from Radix. */
 export const Sheet = DialogPrimitive.Root;
@@ -11,8 +12,11 @@ export const SheetDescription = DialogPrimitive.Description;
 export function SheetContent({
   className,
   children,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content>) {
+  const returnFocus = useReturnFocus(onOpenAutoFocus, onCloseAutoFocus);
   return (
     <DialogPrimitive.Portal>
       <DialogOverlay />
@@ -22,6 +26,7 @@ export function SheetContent({
           className,
         )}
         {...props}
+        {...returnFocus}
       >
         {children}
       </DialogPrimitive.Content>
@@ -31,13 +36,16 @@ export function SheetContent({
 
 /**
  * Right-hand panel (card detail): side panel of 480px from 1024px up, full screen below.
- * Focus trap, Esc and focus return come from Radix Dialog.
+ * Focus trap and Esc come from Radix Dialog; focus return from useReturnFocus.
  */
 export function SidePanelContent({
   className,
   children,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content>) {
+  const returnFocus = useReturnFocus(onOpenAutoFocus, onCloseAutoFocus);
   return (
     <DialogPrimitive.Portal>
       <DialogOverlay className="hidden lg:block" />
@@ -47,6 +55,7 @@ export function SidePanelContent({
           className,
         )}
         {...props}
+        {...returnFocus}
       >
         {children}
       </DialogPrimitive.Content>
