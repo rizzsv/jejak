@@ -149,8 +149,8 @@ and `wrangler secret put` in Cloudflare. Everything is validated with Zod on eac
 | `MAIL_FROM`            | var    | yes                 | `Name <address>` on a domain verified in Resend  |
 | `BUILD_VERSION`        | var    | yes                 | Shown in the user menu and `/api/v1/health`      |
 | `BETTER_AUTH_SECRET`   | secret | yes                 | 32+ random characters                            |
-| `GITHUB_CLIENT_ID`     | secret | preview, production | Set together with the secret                     |
-| `GITHUB_CLIENT_SECRET` | secret | preview, production |                                                  |
+| `GITHUB_CLIENT_ID`     | secret | production          | Set together with the secret; optional elsewhere |
+| `GITHUB_CLIENT_SECRET` | secret | production          |                                                  |
 | `RESEND_API_KEY`       | secret | preview, production |                                                  |
 
 The web app has one optional dev-only setting, `API_DEV_ORIGIN` (see `apps/web/.env.example`).
@@ -164,19 +164,14 @@ The web app has one optional dev-only setting, `API_DEV_ORIGIN` (see `apps/web/.
 
 ## Deploy (not done yet)
 
-Nothing has been deployed. Preview and production need these one-time steps by the owner:
+Nothing has been deployed and no Cloudflare resource for Jejak exists yet. Environments, private
+R2 storage, pull request previews, the one-time owner setup, API token permissions and free-tier
+limits are in [`docs/ops/CLOUDFLARE.md`](docs/ops/CLOUDFLARE.md). In short:
 
-1. `pnpm -C apps/api exec wrangler login`
-2. Decide the URLs, then add `BETTER_AUTH_URL` to `env.preview.vars` and `env.production.vars`
-   in `apps/api/wrangler.jsonc`, and `MAIL_FROM` to `env.production.vars`. Until then the Worker
-   answers 500 by design.
-3. Create a GitHub OAuth app per environment (callback `<url>/api/auth/callback/github`) and verify
-   a sending domain in Resend.
-4. Secrets, per environment (`--env preview` or `--env production`):
-   `wrangler secret put BETTER_AUTH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`,
-   `RESEND_API_KEY`.
-5. `pnpm -C apps/api deploy:preview`. The first deploy provisions D1 and R2 and writes their ids
-   into `wrangler.jsonc`; commit that change.
-6. `pnpm db:migrate:preview`, then check login, cookies and `/api/v1/health` on the preview URL.
-7. Production uses the same steps with `deploy:production` and `db:migrate:production`, only
-   after preview is verified.
+- Each pull request can get a Cloudflare Worker Preview at
+  `https://pr-<n>-jejak-preview.<subdomain>.workers.dev` (`.github/workflows/preview.yml`). It is
+  off until the owner finishes the setup and sets `PREVIEWS_ENABLED=true`.
+- CI never creates Cloudflare resources; the owner creates D1 and R2 once, by name.
+- Production deploys are manual and need the owner's approval: `pnpm -C apps/api deploy:production`
+  and `pnpm db:migrate:production`, after a domain is chosen for `BETTER_AUTH_URL` and
+  `MAIL_FROM`.
