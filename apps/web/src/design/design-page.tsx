@@ -16,10 +16,23 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { useState } from "react";
 import type { ReactNode } from "react";
+import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +51,19 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, ColorDot, Kbd, Skeleton, Tooltip } from "@/components/ui/misc";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/cn";
 import { useTheme } from "@/theme";
 
@@ -120,6 +146,8 @@ const SPACING = [
 
 export function DesignPage() {
   const { theme, setTheme } = useTheme();
+  const [day, setDay] = useState<Date | undefined>(new Date());
+  const [sheetOpen, setSheetOpen] = useState(false);
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-12 px-4 py-8 md:px-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -281,6 +309,83 @@ export function DesignPage() {
         </div>
       </Section>
 
+      <Section
+        title="Form controls"
+        note="Textarea grows to 176px then scrolls; Select, Checkbox and Calendar work by keyboard."
+      >
+        <div className="grid gap-6 md:grid-cols-2">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="design-textarea">Textarea</Label>
+            <Textarea id="design-textarea" placeholder="Apa yang selesai hari ini?" />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="design-select">Select</Label>
+            <Select defaultValue="high">
+              <SelectTrigger id="design-select">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Tanpa prioritas</SelectItem>
+                <SelectItem value="low">Rendah</SelectItem>
+                <SelectItem value="medium">Sedang</SelectItem>
+                <SelectItem value="high">Tinggi</SelectItem>
+              </SelectContent>
+            </Select>
+            <div className="flex items-center gap-2 pt-2">
+              <Checkbox id="design-checkbox" defaultChecked />
+              <Label htmlFor="design-checkbox">Checkbox: tulis test token</Label>
+            </div>
+          </div>
+          <Sample label="Calendar (id-ID, Monday first)">
+            <div className="rounded-lg border border-border">
+              <Calendar mode="single" selected={day} onSelect={setDay} />
+            </div>
+          </Sample>
+          <Sample label="ScrollArea (keyboard: focus, then arrows)">
+            <ScrollArea
+              label="Contoh daftar panjang"
+              className="h-textarea w-sidebar rounded-md border border-border"
+            >
+              <ul className="flex flex-col gap-1 p-3">
+                {Array.from({ length: 20 }, (_, index) => (
+                  <li key={index} className="font-mono text-sm">
+                    WTK-{index + 1}
+                  </li>
+                ))}
+              </ul>
+            </ScrollArea>
+          </Sample>
+        </div>
+      </Section>
+
+      <Section title="Tabs, badges and separator">
+        <Tabs defaultValue="prd">
+          <TabsList aria-label="Jenis dokumen">
+            <TabsTrigger value="prd">PRD</TabsTrigger>
+            <TabsTrigger value="erd">ERD</TabsTrigger>
+            <TabsTrigger value="doc">Docs</TabsTrigger>
+          </TabsList>
+          <TabsContent value="prd" className="pt-3 text-sm text-muted-foreground">
+            Tab PRD aktif.
+          </TabsContent>
+          <TabsContent value="erd" className="pt-3 text-sm text-muted-foreground">
+            Tab ERD aktif.
+          </TabsContent>
+          <TabsContent value="doc" className="pt-3 text-sm text-muted-foreground">
+            Tab Docs aktif.
+          </TabsContent>
+        </Tabs>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge>neutral</Badge>
+          <Badge variant="outline">outline</Badge>
+          <Badge variant="info">info</Badge>
+          <Badge variant="warning">warning</Badge>
+          <Badge variant="destructive">destructive</Badge>
+        </div>
+        <Separator />
+        <p className="text-sm text-muted-foreground">Separator: 1px border token.</p>
+      </Section>
+
       <Section title="Overlays">
         <div className="flex flex-wrap items-center gap-3">
           <Dialog>
@@ -306,6 +411,50 @@ export function DesignPage() {
               <DropdownMenuItem>Hapus</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="secondary">Open popover</Button>
+            </PopoverTrigger>
+            <PopoverContent className="flex flex-col gap-2 p-3 text-sm">
+              Popover: 280px, 8px radius, shadow-md, Esc closes.
+            </PopoverContent>
+          </Popover>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setSheetOpen(true);
+            }}
+          >
+            Open sheet
+          </Button>
+          <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+            <SheetContent className="p-4">
+              <SheetTitle className="text-base font-semibold">Sheet</SheetTitle>
+              <SheetDescription className="text-sm text-muted-foreground">
+                Navigation drawer: 280px from the left, focus trapped, Esc closes.
+              </SheetDescription>
+            </SheetContent>
+          </Sheet>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              toast.success("Progress tersimpan");
+            }}
+          >
+            Show toast (Sonner)
+          </Button>
+        </div>
+        <div className="w-full max-w-md rounded-lg border border-border">
+          <Command label="Contoh command">
+            <CommandInput placeholder="Cari project atau perintah" />
+            <CommandList>
+              <CommandEmpty>Tidak ada yang cocok.</CommandEmpty>
+              <CommandGroup heading="Project">
+                <CommandItem>Jejak</CommandItem>
+                <CommandItem>War Tiket &amp; Flash Sale</CommandItem>
+              </CommandGroup>
+            </CommandList>
+          </Command>
         </div>
       </Section>
 
