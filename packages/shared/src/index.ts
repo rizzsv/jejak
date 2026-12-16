@@ -12,3 +12,6 @@ export type {
   ProjectRow,
   UserRow,
 } from "@vaaleant/db";
+
+// Deliberate type error to prove CI fails (RIZ-68). This branch is deleted after the check.
+export const ciTypeErrorProbe: number = "not a number";
