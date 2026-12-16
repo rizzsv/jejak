@@ -23,6 +23,10 @@
     "test": {
       "dependsOn": ["^build:types"]
     },
+    "test:coverage": {
+      "dependsOn": ["^build:types"],
+      "outputs": ["coverage/**"]
+    },
     "dev": {
       "dependsOn": ["^build:types"],
       "cache": false,

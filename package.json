@@ -12,6 +12,7 @@
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
     "test": "turbo run test",
+    "test:coverage": "turbo run test:coverage",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:generate": "pnpm -C packages/db db:generate",
@@ -19,7 +20,8 @@
     "db:migrate:preview": "pnpm -C apps/api db:migrate:preview",
     "db:migrate:production": "pnpm -C apps/api db:migrate:production",
     "db:seed": "pnpm -C packages/db db:seed",
-    "prepare": "husky"
+    "prepare": "husky",
+    "e2e": "pnpm -C apps/web e2e"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
