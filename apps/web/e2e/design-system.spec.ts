@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 import { e2eEmail } from "./local-db";
 import { signIn } from "./sign-in";
 
@@ -12,7 +13,7 @@ test.describe("motion (RIZ-75)", () => {
   test.describe.configure({ mode: "serial" });
 
   for (const reducedMotion of ["no-preference", "reduce"] as const) {
-    test(`dialogs ${reducedMotion === "reduce" ? "open without animation" : "animate 200ms"} with prefers-reduced-motion: ${reducedMotion}`, async ({
+    test(`dialogs and panels ${reducedMotion === "reduce" ? "open without animation" : "animate 200ms"} with prefers-reduced-motion: ${reducedMotion}`, async ({
       page,
     }, testInfo) => {
       await page.emulateMedia({ reducedMotion });
@@ -23,14 +24,26 @@ test.describe("motion (RIZ-75)", () => {
       const dialog = page.getByRole("dialog", { name: "Palet perintah" });
       await expect(dialog).toBeVisible();
 
-      const duration = seconds(
-        await dialog.evaluate((element) => getComputedStyle(element).animationDuration),
-      );
-      if (reducedMotion === "reduce") {
-        expect(duration).toBeLessThan(0.001);
-      } else {
-        expect(duration).toBeCloseTo(0.2, 3);
-      }
+      const expectOpenAnimation = async (element: Locator) => {
+        const duration = seconds(
+          await element.evaluate((node) => getComputedStyle(node).animationDuration),
+        );
+        if (reducedMotion === "reduce") {
+          expect(duration).toBeLessThan(0.001);
+        } else {
+          expect(duration).toBeCloseTo(0.2, 3);
+        }
+      };
+      await expectOpenAnimation(dialog);
+
+      // The side panel: the navigation drawer on a phone-sized viewport.
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole("button", { name: "Buka menu" }).click();
+      const drawer = page.getByRole("dialog", { name: "Navigasi utama" });
+      await expect(drawer).toBeVisible();
+      await expectOpenAnimation(drawer);
     });
   }
 });
