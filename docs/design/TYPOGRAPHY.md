@@ -66,5 +66,4 @@ Card ID                 text-xs  font-mono muted           "WTK-12"
 Document H1 / H2 / body text-3xl / text-2xl / text-lg
 ```
 
-The live version of this example belongs on the internal `/design` page (RIZ-77), which is not
-built yet.
+The live version of this example is on the internal style guide, `/design` (RIZ-77).

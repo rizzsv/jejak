@@ -21,7 +21,7 @@ function block(selector: string): Map<string, string> {
   return vars;
 }
 
-const light = block(":root");
+const light = block(":root,\n.light");
 const dark = new Map([...light, ...block(".dark")]);
 
 function resolve(vars: Map<string, string>, name: string): string {

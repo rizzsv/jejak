@@ -61,3 +61,41 @@ test("a stored dark theme is applied before the app script runs (no flash, RIZ-7
   await expect(page.locator("html")).toHaveClass(/(^|\s)dark(\s|$)/);
   expect(await page.locator("#root").innerHTML()).toBe("");
 });
+
+test.describe("style guide /design (RIZ-77)", () => {
+  test("shows both palettes and the theme toggle switches the whole page", async ({ page }) => {
+    await page.goto("/design");
+    await expect(page.getByRole("heading", { level: 1, name: "Jejak style guide" })).toBeVisible();
+
+    // Each palette panel shows its own mode, whatever the page theme is.
+    const primaryOf = (label: string) =>
+      page
+        .getByRole("heading", { level: 3, name: label, exact: true })
+        .locator("..")
+        .evaluate((node) => getComputedStyle(node).getPropertyValue("--primary").trim());
+
+    for (const theme of ["Light", "Dark"] as const) {
+      await page.getByRole("button", { name: theme, exact: true }).click();
+      await expect(page.getByRole("button", { name: theme, exact: true })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      if (theme === "Dark") {
+        await expect(page.locator("html")).toHaveClass(/(^|\s)dark(\s|$)/);
+      } else {
+        await expect(page.locator("html")).not.toHaveClass(/(^|\s)dark(\s|$)/);
+      }
+      // eslint-disable-next-line no-restricted-syntax -- asserting the approved brand values
+      expect(await primaryOf("Light")).toBe("#1d4ed8");
+      // eslint-disable-next-line no-restricted-syntax -- asserting the approved brand values
+      expect(await primaryOf("Dark")).toBe("#60a5fa");
+    }
+  });
+
+  test("is not in the production build", async ({ page }) => {
+    // The Worker on :8787 serves apps/web/dist, built with `pnpm build` (mode production).
+    await page.goto("http://localhost:8787/design");
+    await expect(page.getByRole("heading", { name: "Halaman tidak ditemukan" })).toBeVisible();
+    await expect(page.getByText("Jejak style guide")).toHaveCount(0);
+  });
+});

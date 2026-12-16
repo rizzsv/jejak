@@ -27,6 +27,14 @@ marks the one main action, focus and the selected item; `info` and the focus rin
 of every screen stays zinc. Values, contrast and the comparison that led to blue:
 [COLOR_TOKENS.md](COLOR_TOKENS.md#brand-color-blue-decided).
 
+## Style guide
+
+`/design` (RIZ-77) shows every token in both modes side by side, the type scale, spacing, radius,
+shadow and each built component with its states. It exists in development (`pnpm dev`) and in
+preview builds (`pnpm -C apps/web build:preview`, used by `deploy:preview`), and is left out of the
+production build: there the path shows the normal not-found page. Source:
+`apps/web/src/design/design-page.tsx`; e2e: `apps/web/e2e/design-system.spec.ts`.
+
 ## Principles
 
 1. **Back to work in under two minutes.** The PRD's core metric. Every screen answers "where was I

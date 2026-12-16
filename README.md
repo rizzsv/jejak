@@ -45,7 +45,8 @@ flowchart LR
 One Worker, one origin: static assets are served first, `/api/*` runs the Worker code. In
 development Vite (:5173) proxies `/api` to `wrangler dev` (:8787). Why: `docs/adr`.
 
-Design system, flows and UX states: [`docs/design`](docs/design/DESIGN_SYSTEM.md). Contribution
+Design system, flows and UX states: [`docs/design`](docs/design/DESIGN_SYSTEM.md); the live style
+guide is at `/design` in development and preview (not in production builds). Contribution
 rules and the anti AI slop checklist: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Requirements

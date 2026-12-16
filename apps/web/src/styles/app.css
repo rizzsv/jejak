@@ -19,9 +19,11 @@
  *
  * Primary is Jejak's official brand blue (#1d4ed8 light, #60a5fa dark), approved by the owner on
  * 2026-12-16 (DECISIONS.md #49, RIZ-51). Do not change it without the owner's approval. info and ring
- * follow primary automatically.
+ * follow primary automatically. `.light` lets a subtree show light values inside dark mode (the
+ * /design style guide).
  */
-:root {
+:root,
+.light {
   /* Neutrals (zinc) */
   --background: #ffffff;
   --foreground: #18181b; /* 17.72:1 on background */

@@ -53,4 +53,4 @@ Examples planned with their features: "Belum ada card di kolom ini." + "Tambah c
 "Belum ada commit progress." + "Commit progress" (progress), "Belum ada project" + "Buat project"
 (dashboard).
 
-The live example in the internal style guide (`/design`, RIZ-77) comes with that page.
+The live example is on the internal style guide, `/design` (RIZ-77).
