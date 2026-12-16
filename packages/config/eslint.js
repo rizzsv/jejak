@@ -175,7 +175,13 @@ export function createConfig({ tsconfigRootDir }) {
     },
     {
       // The logger and CLI scripts are the only places allowed to write to the console.
-      files: ["apps/api/src/log.ts", "packages/db/scripts/**/*.ts"],
+      files: [
+        "apps/api/src/log.ts",
+        "packages/db/scripts/**/*.ts",
+        "apps/api/ops/r2-verify.ts",
+        "apps/api/ops/preview-check.ts",
+        "apps/api/ops/preview-smoke.ts",
+      ],
       rules: { "no-console": "off" },
     },
   );

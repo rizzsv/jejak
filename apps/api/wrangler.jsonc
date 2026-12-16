@@ -28,12 +28,19 @@
   ],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "jejak-files-local" }],
   "env": {
-    // database_id is left out on purpose: `wrangler deploy` provisions D1/R2 on first deploy and
-    // writes the ids back here. BETTER_AUTH_URL (and MAIL_FROM for production) are not set yet
+    // database_id is left out on purpose: Wrangler looks D1 up by database_name. The D1 databases
+    // and R2 buckets are created once, explicitly, by the owner (docs/ops/CLOUDFLARE.md), never
+    // implicitly by a deploy. BETTER_AUTH_URL (and MAIL_FROM for production) are not set here
     // because the domains are not decided; the Worker refuses requests until they are set.
-    // See README "Deploy" before the first deploy.
+    // Preview (RIZ-69): the Worker `jejak-preview` holds one Worker Preview per pull request
+    // (`wrangler preview --env preview --name pr-<n>`, URL pr-<n>-jejak-preview.<sub>.workers.dev).
+    // Every Preview binds the preview D1 and R2, never production. Previews do not inherit
+    // vars or bindings, so the `previews` block repeats them; CI adds BETTER_AUTH_URL per PR
+    // with --var. CI never creates resources: see docs/ops/CLOUDFLARE.md for the one-time setup.
     "preview": {
       "name": "jejak-preview",
+      "workers_dev": true,
+      "preview_urls": true,
       "vars": {
         "ENVIRONMENT": "preview",
         "MAIL_FROM": "Jejak <onboarding@resend.dev>",
@@ -47,6 +54,21 @@
         },
       ],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "jejak-files-preview" }],
+      "previews": {
+        "vars": {
+          "ENVIRONMENT": "preview",
+          "MAIL_FROM": "Jejak <onboarding@resend.dev>",
+          "BUILD_VERSION": "preview",
+        },
+        "d1_databases": [
+          {
+            "binding": "DB",
+            "database_name": "jejak-preview",
+            "migrations_dir": "../../packages/db/migrations",
+          },
+        ],
+        "r2_buckets": [{ "binding": "FILES", "bucket_name": "jejak-files-preview" }],
+      },
     },
     "production": {
       "name": "jejak-production",
