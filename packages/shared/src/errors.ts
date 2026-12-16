@@ -7,6 +7,8 @@ export const apiErrorCodeSchema = z.enum([
   "validation_failed",
   "rate_limited",
   "conflict",
+  /** The action needs a recent sign-in (deleting the account); sign in again, then retry. */
+  "reauthentication_required",
   "internal",
 ]);
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { LayoutList, LogOut, PanelLeft, Search } from "lucide-react";
+import { LayoutList, LogOut, PanelLeft, Search, Settings } from "lucide-react";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/cn";
@@ -238,6 +238,12 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
           })}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/settings">
+            <Icon icon={Settings} />
+            {strings.user.settings}
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem
           disabled={signingOut}
           onSelect={(event) => {

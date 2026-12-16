@@ -38,6 +38,11 @@ export async function consumeThrottle(
   return { allowed: row.count <= limit.max, retryAfterSeconds };
 }
 
+/** Per-user key for the write limit (RIZ-89). User ids are opaque, so they are stored as is. */
+export function writeThrottleKey(userId: string): string {
+  return `write:${userId}`;
+}
+
 /** Stable, non-reversible key so the table never stores email addresses. */
 export async function emailThrottleKey(purpose: string, email: string): Promise<string> {
   const digest = await crypto.subtle.digest(

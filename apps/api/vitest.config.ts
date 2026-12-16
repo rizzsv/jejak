@@ -17,6 +17,8 @@ export default defineConfig(async () => {
             BETTER_AUTH_URL: "http://localhost:5173",
             GITHUB_CLIENT_ID: "",
             GITHUB_CLIENT_SECRET: "",
+            GOOGLE_CLIENT_ID: "",
+            GOOGLE_CLIENT_SECRET: "",
             RESEND_API_KEY: "",
             MAIL_FROM: "Jejak Test <test@localhost.test>",
             BUILD_VERSION: "test",

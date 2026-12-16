@@ -3,7 +3,13 @@ import { useState } from "react";
 import { z } from "zod";
 import { MagicLinkForm } from "@/components/magic-link-form";
 import { Button } from "@/components/ui/button";
-import { sendMagicLink, signInWithGitHub } from "@/lib/auth-actions";
+import {
+  callbackErrorMessage,
+  OAUTH_PROVIDERS,
+  sendMagicLink,
+  signInWithProvider,
+} from "@/lib/auth-actions";
+import type { OAuthProvider } from "@/lib/auth-actions";
 import { sessionQuery } from "@/lib/queries";
 import { safeNextPath } from "@/lib/safe-next-path";
 import { strings } from "@/strings";
@@ -11,7 +17,7 @@ import { strings } from "@/strings";
 const searchSchema = z.object({
   next: z.string().max(500).optional().catch(undefined),
   error: z.string().max(100).optional().catch(undefined),
-  via: z.literal("github").optional().catch(undefined),
+  via: z.enum(OAUTH_PROVIDERS).optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/login")({
@@ -27,22 +33,18 @@ function LoginPage() {
   const search = Route.useSearch();
   const next = safeNextPath(search.next);
   const navigate = useNavigate({ from: "/login" });
-  const [githubPending, setGithubPending] = useState(false);
-  const [githubError, setGithubError] = useState<string | null>(null);
+  const [pending, setPending] = useState<OAuthProvider | null>(null);
+  const [providerError, setProviderError] = useState<string | null>(null);
 
-  const callbackError = search.error
-    ? search.via === "github"
-      ? strings.login.oauthFailed
-      : strings.login.linkInvalid
-    : null;
+  const callbackError = search.error ? callbackErrorMessage(search.error, search.via) : null;
 
-  const onGitHub = async () => {
-    setGithubPending(true);
-    setGithubError(null);
-    const result = await signInWithGitHub(next);
+  const onProvider = async (provider: OAuthProvider) => {
+    setPending(provider);
+    setProviderError(null);
+    const result = await signInWithProvider(provider, next);
     if (!result.ok) {
-      setGithubPending(false);
-      setGithubError(result.message);
+      setPending(null);
+      setProviderError(result.message);
     }
   };
 
@@ -64,17 +66,21 @@ function LoginPage() {
         ) : null}
 
         <div className="flex flex-col gap-2">
-          <Button
-            variant="secondary"
-            className="coarse:h-touch"
-            loading={githubPending}
-            onClick={() => void onGitHub()}
-          >
-            {strings.login.github}
-          </Button>
-          {githubError ? (
+          {OAUTH_PROVIDERS.map((provider) => (
+            <Button
+              key={provider}
+              variant="secondary"
+              className="coarse:h-touch"
+              loading={pending === provider}
+              disabled={pending !== null && pending !== provider}
+              onClick={() => void onProvider(provider)}
+            >
+              {strings.login.provider[provider]}
+            </Button>
+          ))}
+          {providerError ? (
             <p role="alert" className="text-sm text-destructive">
-              {githubError}
+              {providerError}
             </p>
           ) : null}
         </div>

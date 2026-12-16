@@ -7,7 +7,8 @@ import { signIn } from "./sign-in";
  * The Phase 2 loop end to end, as one fresh user per browser (scope "workflow", removed by global
  * setup): create a project, fill the board, move a card by keyboard, edit it in the panel, commit
  * progress, see it in the banner and the timeline, write a document with autosave and versions,
- * link it to a card, and confirm another user's data stays out of reach. One sign-in per browser:
+ * link it to a card, confirm another user's data stays out of reach, then rename and delete the
+ * account in Settings (RIZ-91). One sign-in per browser:
  * magic-link verification is rate limited per IP.
  */
 test.setTimeout(120_000);
@@ -181,4 +182,32 @@ test("project, board, card panel, commit, timeline, documents and isolation", as
     [key, other.id] as const,
   );
   expect(status).toBe(404);
+
+  // Settings (RIZ-91): rename, then delete the account and everything in it.
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { level: 1, name: "Pengaturan" })).toBeVisible();
+  await page.getByLabel("Nama tampilan").fill("  Penguji Alur  ");
+  await page.getByRole("button", { name: "Simpan" }).click();
+  await expect(page.getByText("Nama tampilan disimpan.")).toBeVisible();
+  const [renamed] = queryLocalD1<{ id: string; name: string }>(
+    `SELECT id, name FROM user WHERE email = '${email}'`,
+  );
+  expect(renamed?.name).toBe("Penguji Alur");
+  const userId = renamed?.id ?? "";
+
+  await page.getByRole("button", { name: "Hapus akun…" }).click();
+  const remove = page.getByRole("dialog", { name: "Hapus akun ini untuk selamanya?" });
+  const confirm = remove.getByRole("button", { name: "Hapus akun selamanya" });
+  await expect(confirm).toBeDisabled();
+  await remove.getByLabel("Email akun").fill("orang-lain@jejak.test");
+  await expect(confirm).toBeDisabled();
+  await remove.getByLabel("Email akun").fill(email.toUpperCase());
+  await confirm.click();
+  await expect(page).toHaveURL(/\/login/);
+  expect(queryLocalD1(`SELECT id FROM user WHERE email = '${email}'`)).toHaveLength(0);
+  // Only this user's rows: older runs may have left other users with the same project key.
+  expect(queryLocalD1(`SELECT id FROM project WHERE user_id = '${userId}'`)).toHaveLength(0);
+  expect(queryLocalD1(`SELECT id FROM session WHERE user_id = '${userId}'`)).toHaveLength(0);
+  await page.goto("/settings");
+  await expect(page).toHaveURL(/\/login\?next=%2Fsettings$/);
 });

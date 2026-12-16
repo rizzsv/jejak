@@ -35,12 +35,14 @@ describe("parseConfig", () => {
     expect(issues.join(" ")).not.toContain("short-secret");
   });
 
-  it("requires GitHub, Resend and https outside development", () => {
+  it("requires GitHub, Google, Resend and https in production", () => {
     const issues = issuesOf({ ...valid, ENVIRONMENT: "production" });
     expect(issues).toEqual(
       expect.arrayContaining([
         "GITHUB_CLIENT_ID: required in production",
         "GITHUB_CLIENT_SECRET: required in production",
+        "GOOGLE_CLIENT_ID: required in production",
+        "GOOGLE_CLIENT_SECRET: required in production",
         "RESEND_API_KEY: required in production",
         "BETTER_AUTH_URL: must use https",
       ]),
@@ -58,7 +60,7 @@ describe("parseConfig", () => {
         "BETTER_AUTH_URL: must use https",
       ]),
     );
-    expect(issuesOf(preview).join(" ")).not.toContain("GITHUB");
+    expect(issuesOf(preview).join(" ")).not.toMatch(/GITHUB|GOOGLE/);
     expect(
       issuesOf({
         ...preview,
@@ -68,10 +70,10 @@ describe("parseConfig", () => {
     ).toEqual([]);
   });
 
-  it("requires both GitHub values or neither", () => {
-    const issues = issuesOf({ ...valid, GITHUB_CLIENT_ID: "abc" });
+  it.each(["GITHUB", "GOOGLE"])("requires both %s values or neither", (provider) => {
+    const issues = issuesOf({ ...valid, [`${provider}_CLIENT_ID`]: "abc" });
     expect(issues).toContain(
-      "GITHUB_CLIENT_SECRET: set both GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET, or neither",
+      `${provider}_CLIENT_SECRET: set both ${provider}_CLIENT_ID and ${provider}_CLIENT_SECRET, or neither`,
     );
   });
 

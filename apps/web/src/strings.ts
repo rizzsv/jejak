@@ -23,8 +23,9 @@ export const strings = {
   login: {
     title: "Masuk ke Jejak",
     subtitle: "Board, dokumen, dan catatan progress semua project kamu, di satu tempat.",
-    github: "Lanjut dengan GitHub",
-    githubUnavailable: "Login GitHub belum diatur di lingkungan ini.",
+    provider: { github: "Lanjut dengan GitHub", google: "Lanjut dengan Google" },
+    /** "Login GitHub belum diatur di lingkungan ini." */
+    providerUnavailable: (name: string) => `Login ${name} belum diatur di lingkungan ini.`,
     divider: "atau",
     emailLabel: "Email",
     emailPlaceholder: "nama@contoh.com",
@@ -43,7 +44,11 @@ export const strings = {
         : `Terlalu banyak percobaan. Coba lagi dalam ${formatWait(seconds)}.`,
     sendFailed: "Link belum terkirim. Cek koneksi kamu lalu coba lagi.",
     linkInvalid: "Link masuk sudah kedaluwarsa atau sudah dipakai. Minta link baru di bawah.",
-    oauthFailed: "Login GitHub gagal. Coba lagi, atau masuk lewat email.",
+    oauthFailed: (name: string) => `Login ${name} gagal. Coba lagi, atau masuk lewat email.`,
+    oauthCancelled: (name: string) =>
+      `Login ${name} dibatalkan. Coba lagi kapan saja, atau masuk lewat email.`,
+    accountNotLinked: (name: string) =>
+      `Email ini sudah terdaftar di Jejak, tapi ${name} belum menandainya terverifikasi. Masuk lewat email dulu, atau verifikasi email kamu di ${name}.`,
   },
   nav: {
     allProjects: "Semua project",
@@ -62,7 +67,43 @@ export const strings = {
     theme: "Tema",
     signOut: "Keluar",
     signingOut: "Sedang keluar…",
+    settings: "Pengaturan",
     version: (version: string) => `Versi ${version}`,
+  },
+  settings: {
+    title: "Pengaturan",
+    profile: "Profil",
+    profileDescription:
+      "Nama ini tampil di menu akun. Foto profil diambil dari GitHub atau Google.",
+    name: "Nama tampilan",
+    email: "Email",
+    emailHint: "Email adalah identitas masuk kamu dan tidak bisa diubah di sini.",
+    save: "Simpan",
+    saved: "Nama tampilan disimpan.",
+    saveFailed: "Nama belum tersimpan. Coba lagi.",
+    theme: "Tema",
+    themeDescription: "Tersimpan di perangkat ini.",
+    sessions: "Sesi",
+    sessionsDescription:
+      "Keluar dari perangkat ini, atau dari semua perangkat yang pernah kamu pakai untuk masuk.",
+    signOutEverywhere: "Keluar dari semua perangkat",
+    signOutEverywhereTitle: "Keluar dari semua perangkat?",
+    signOutEverywhereBody:
+      "Semua sesi kamu dicabut, termasuk di perangkat ini. Kamu perlu masuk lagi di setiap perangkat.",
+    signOutEverywhereFailed: "Belum berhasil keluar dari semua perangkat. Coba lagi.",
+    deleteTitle: "Hapus akun",
+    deleteDescription:
+      "Menghapus akun beserta semua project, card, dokumen, riwayat versi, catatan progress, dan file kamu. Tidak bisa dibatalkan.",
+    deleteOpen: "Hapus akun…",
+    deleteDialogTitle: "Hapus akun ini untuk selamanya?",
+    deleteDialogBody: (email: string) =>
+      `Semua data milik ${email} dihapus permanen: project, card, dokumen, riwayat versi, catatan progress, dan file. Ketik email kamu untuk konfirmasi.`,
+    deleteConfirmLabel: "Email akun",
+    deleteConfirm: "Hapus akun selamanya",
+    deleteFailed: "Akun belum terhapus. Coba lagi.",
+    reauthRequired:
+      "Demi keamanan, masuk ulang dulu (sesi ini sudah lebih dari sehari), lalu hapus akun lagi.",
+    signInAgain: "Masuk ulang",
   },
   theme: {
     light: "Terang",

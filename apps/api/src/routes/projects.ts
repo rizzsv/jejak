@@ -9,7 +9,7 @@ import type { AuthedEnv } from "../app-env";
 import { projectCursorSchema } from "../data/project-cursor";
 import { createProject, getProjectByKey, listProjects } from "../data/projects";
 import { jsonError } from "../errors";
-import { requireUser } from "../middleware";
+import { limitWrites, requireUser } from "../middleware";
 import { validate } from "../validate";
 import { boardRoutes, cardRoutes, labelRoutes } from "./board";
 import { commitRoutes } from "./commits";
@@ -21,6 +21,7 @@ const listQuerySchema = projectListQuerySchema.extend({
 
 export const projectRoutes = new Hono<AuthedEnv>()
   .use(requireUser)
+  .use(limitWrites)
   .get("/", validate("query", listQuerySchema), async (c) => {
     const result = await listProjects(c.var.db, c.var.userId, c.req.valid("query"));
     return c.json(result, 200);

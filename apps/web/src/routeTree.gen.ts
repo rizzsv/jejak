@@ -13,6 +13,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as DesignRouteImport } from './routes/design'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppPProjectKeyRouteImport } from './routes/_app/p/$projectKey'
 import { Route as AppPProjectKeyIndexRouteImport } from './routes/_app/p/$projectKey/index'
 import { Route as AppPProjectKeyBoardRouteImport } from './routes/_app/p/$projectKey/board'
@@ -37,6 +38,11 @@ const LoginRoute = LoginRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPProjectKeyRoute = AppPProjectKeyRouteImport.update({
@@ -75,6 +81,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/design': typeof DesignRoute
   '/login': typeof LoginRoute
+  '/settings': typeof AppSettingsRoute
   '/p/$projectKey': typeof AppPProjectKeyRouteWithChildren
   '/p/$projectKey/board': typeof AppPProjectKeyBoardRoute
   '/p/$projectKey/progress': typeof AppPProjectKeyProgressRoute
@@ -85,6 +92,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/design': typeof DesignRoute
   '/login': typeof LoginRoute
+  '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
   '/p/$projectKey/board': typeof AppPProjectKeyBoardRoute
   '/p/$projectKey/progress': typeof AppPProjectKeyProgressRoute
@@ -97,6 +105,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/design': typeof DesignRoute
   '/login': typeof LoginRoute
+  '/_app/settings': typeof AppSettingsRoute
   '/_app/': typeof AppIndexRoute
   '/_app/p/$projectKey': typeof AppPProjectKeyRouteWithChildren
   '/_app/p/$projectKey/board': typeof AppPProjectKeyBoardRoute
@@ -111,6 +120,7 @@ export interface FileRouteTypes {
     | '/'
     | '/design'
     | '/login'
+    | '/settings'
     | '/p/$projectKey'
     | '/p/$projectKey/board'
     | '/p/$projectKey/progress'
@@ -121,6 +131,7 @@ export interface FileRouteTypes {
   to:
     | '/design'
     | '/login'
+    | '/settings'
     | '/'
     | '/p/$projectKey/board'
     | '/p/$projectKey/progress'
@@ -132,6 +143,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/design'
     | '/login'
+    | '/_app/settings'
     | '/_app/'
     | '/_app/p/$projectKey'
     | '/_app/p/$projectKey/board'
@@ -175,6 +187,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/p/$projectKey': {
@@ -243,11 +262,13 @@ const AppPProjectKeyRouteWithChildren = AppPProjectKeyRoute._addFileChildren(
 )
 
 interface AppRouteChildren {
+  AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
   AppPProjectKeyRoute: typeof AppPProjectKeyRouteWithChildren
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
   AppPProjectKeyRoute: AppPProjectKeyRouteWithChildren,
 }
