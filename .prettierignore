@@ -1,0 +1,11 @@
+pnpm-lock.yaml
+dist/
+.turbo/
+.wrangler/
+coverage/
+packages/db/migrations/
+apps/api/worker-configuration.d.ts
+apps/web/src/routeTree.gen.ts
+
+# User-provided source documents are kept as written.
+docs/prd/

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalDependencies": ["eslint.config.js", ".prettierrc.json"],
+  "tasks": {
+    "build:types": {
+      "dependsOn": ["^build:types"],
+      "outputs": ["dist/types/**"]
+    },
+    "build": {
+      "dependsOn": ["^build:types", "build:types"],
+      "outputs": ["dist/**"]
+    },
+    "@vaaleant/api#build": {
+      "dependsOn": ["@vaaleant/web#build"],
+      "outputs": ["dist/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build:types"]
+    },
+    "lint": {
+      "dependsOn": ["^build:types"]
+    },
+    "test": {
+      "dependsOn": ["^build:types"]
+    },
+    "dev": {
+      "dependsOn": ["^build:types"],
+      "cache": false,
+      "persistent": true
+    }
+  }
+}

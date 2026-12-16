@@ -1,0 +1,155 @@
+import js from "@eslint/js";
+import jsxA11y from "eslint-plugin-jsx-a11y";
+import reactHooks from "eslint-plugin-react-hooks";
+import globals from "globals";
+import tseslint from "typescript-eslint";
+
+/**
+ * Class name patterns that break the PRD rule "no value outside the design tokens".
+ * Each pattern is matched against string literals and template strings in web source.
+ */
+const forbiddenClassPatterns = [
+  {
+    // p-[13px], text-[#123], w-[--x]. Arbitrary variants such as has-[>svg]: are allowed.
+    pattern: String.raw`(^|\s)[!a-z0-9:-]*-\[[^\]\s]+\](?=\s|$)`,
+    message: "Tailwind arbitrary values are not allowed. Use a design token.",
+  },
+  {
+    // [mask-type:luminance]
+    pattern: String.raw`(^|\s)\[[a-z-]+:[^\]\s]+\](?=\s|$)`,
+    message: "Tailwind arbitrary properties are not allowed. Use a design token.",
+  },
+  {
+    pattern: String.raw`(^|\s)[!a-z0-9:-]*text-(4xl|5xl|6xl|7xl|8xl|9xl)(?=\s|$)`,
+    message: "Font size outside the type scale (text-xs to text-3xl = 12 to 30px).",
+  },
+  {
+    pattern: String.raw`(^|\s)[!a-z0-9:-]*font-(bold|extrabold|black)(?=\s|$)`,
+    message: "Font weight above 600 is not allowed (PRD typography).",
+  },
+];
+
+const forbiddenClassSelectors = forbiddenClassPatterns.flatMap(({ pattern, message }) => [
+  { selector: `Literal[value=/${pattern}/]`, message },
+  { selector: `TemplateElement[value.raw=/${pattern}/]`, message },
+]);
+
+/**
+ * Shared flat config for the whole monorepo.
+ * @param {{ tsconfigRootDir: string }} options
+ */
+export function createConfig({ tsconfigRootDir }) {
+  return tseslint.config(
+    {
+      ignores: [
+        "**/node_modules/**",
+        "**/dist/**",
+        "**/.turbo/**",
+        "**/.wrangler/**",
+        "**/coverage/**",
+        "**/migrations/**",
+        "apps/api/worker-configuration.d.ts",
+        "apps/web/src/routeTree.gen.ts",
+      ],
+    },
+    js.configs.recommended,
+    ...tseslint.configs.strictTypeChecked,
+    {
+      languageOptions: {
+        parserOptions: { projectService: true, tsconfigRootDir },
+      },
+      rules: {
+        "no-console": "error",
+        "@typescript-eslint/consistent-type-imports": "error",
+        "@typescript-eslint/no-non-null-assertion": "error",
+        "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }],
+      },
+    },
+    {
+      files: ["**/*.{js,mjs,cjs}"],
+      ...tseslint.configs.disableTypeChecked,
+      languageOptions: {
+        ...tseslint.configs.disableTypeChecked.languageOptions,
+        globals: globals.node,
+      },
+    },
+    {
+      // Classic scripts served as-is from apps/web/public (e.g. the pre-paint theme script).
+      files: ["apps/web/public/**/*.js"],
+      languageOptions: {
+        ...tseslint.configs.disableTypeChecked.languageOptions,
+        sourceType: "script",
+        globals: globals.browser,
+      },
+    },
+    {
+      files: ["apps/web/**/*.{ts,tsx}"],
+      ...jsxA11y.flatConfigs.recommended,
+      plugins: { ...jsxA11y.flatConfigs.recommended.plugins, "react-hooks": reactHooks },
+      languageOptions: {
+        ...jsxA11y.flatConfigs.recommended.languageOptions,
+        globals: globals.browser,
+      },
+      rules: {
+        ...jsxA11y.flatConfigs.recommended.rules,
+        "react-hooks/rules-of-hooks": "error",
+        "react-hooks/exhaustive-deps": "error",
+        // TanStack Router control flow is `throw redirect()` / `throw notFound()`.
+        "@typescript-eslint/only-throw-error": [
+          "error",
+          {
+            allow: [
+              {
+                from: "package",
+                package: "@tanstack/router-core",
+                name: ["Redirect", "NotFoundError"],
+              },
+            ],
+          },
+        ],
+        "no-restricted-syntax": ["error", ...forbiddenClassSelectors],
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: [
+                  "@radix-ui/react-icons",
+                  "react-icons",
+                  "react-icons/*",
+                  "@heroicons/*",
+                  "@tabler/*",
+                  "@phosphor-icons/*",
+                  "phosphor-react",
+                ],
+                message: "Lucide (lucide-react) is the only icon set.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      // Data isolation (RIZ-88): routes go through the data layer, never the database directly.
+      files: ["apps/api/src/routes/**/*.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: ["@vaaleant/db", "@vaaleant/db/*", "drizzle-orm", "drizzle-orm/*"],
+                message: "Routes must use functions from src/data, which always filter by user.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      // The logger and CLI scripts are the only places allowed to write to the console.
+      files: ["apps/api/src/log.ts", "packages/db/scripts/**/*.ts"],
+      rules: { "no-console": "off" },
+    },
+  );
+}
