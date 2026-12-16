@@ -1,0 +1,172 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { e2eEmail, queryLocalD1 } from "./local-db";
+import { signIn } from "./sign-in";
+
+/*
+ * The Phase 2 loop end to end, as one fresh user per browser (scope "workflow", removed by global
+ * setup): create a project, fill the board, move a card by keyboard, edit it in the panel, commit
+ * progress, see it in the banner and the timeline, write a document with autosave and versions,
+ * link it to a card, and confirm another user's data stays out of reach. One sign-in per browser:
+ * magic-link verification is rate limited per IP.
+ */
+test.setTimeout(120_000);
+
+async function columnCards(page: Page, column: string) {
+  return page
+    .getByRole("region", { name: new RegExp(`^${column}`) })
+    .locator("[data-card-number]")
+    .evaluateAll((cards) => cards.map((card) => card.getAttribute("data-card-number")));
+}
+
+test("project, board, card panel, commit, timeline, documents and isolation", async ({
+  page,
+}, testInfo) => {
+  const mobile = testInfo.project.name === "mobile-webkit";
+  const key = mobile ? "WFM" : "WFD";
+  await signIn(page, e2eEmail(testInfo.project.name, "workflow"));
+
+  // Dashboard: no projects yet, create one (RIZ-92).
+  await expect(page.getByRole("heading", { name: "Belum ada project" })).toBeVisible();
+  await page.getByRole("button", { name: "Buat project" }).click();
+  const create = page.getByRole("dialog", { name: "Buat project" });
+  await create.getByLabel("Nama project").fill("Alur Kerja");
+  await expect(create.getByLabel("Key")).toHaveValue("AK"); // suggested from the name
+  await create.getByLabel("Key").fill(key);
+  await create.getByRole("radio", { name: "Teal" }).check({ force: true });
+  await create.getByRole("button", { name: "Buat project" }).click();
+  await expect(page).toHaveURL(new RegExp(`/p/${key}/board$`));
+  await expect(page.getByRole("heading", { level: 1, name: "Alur Kerja" })).toBeVisible();
+
+  // Five default columns, inline add card (RIZ-100).
+  for (const name of ["Backlog", "To do", "In progress", "Review", "Done"]) {
+    await expect(
+      page.getByRole("heading", { level: 2, name: new RegExp(`^${name}`) }),
+    ).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Tambah card ke Backlog" }).click();
+  const title = page.getByRole("textbox", { name: "Tambah card ke Backlog" });
+  await title.fill("Card pertama");
+  await title.press("Enter");
+  await expect(page.getByRole("button", { name: `${key}-1 Card pertama` })).toBeVisible();
+  await title.fill("Card kedua");
+  await title.press("Enter");
+  await expect(page.getByRole("button", { name: `${key}-2 Card kedua` })).toBeVisible();
+  await title.press("Escape");
+  expect(await columnCards(page, "Backlog")).toEqual(["1", "2"]);
+
+  // No horizontal page scroll: the columns scroll inside the board only.
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+
+  // Keyboard move (RIZ-103): Space picks up, arrow moves, Space drops. One write; survives reload.
+  const second = page.getByRole("button", { name: `${key}-2 Card kedua` });
+  await second.focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Space");
+  await expect.poll(() => columnCards(page, "Backlog")).toEqual(["2", "1"]);
+  await page.reload();
+  await expect.poll(() => columnCards(page, "Backlog")).toEqual(["2", "1"]);
+
+  // Card panel (RIZ-105): URL holds the card; description saves on blur and renders sanitized.
+  await page.getByRole("button", { name: `${key}-1 Card pertama` }).click();
+  await expect(page).toHaveURL(/card=1/);
+  const panel = page.getByRole("dialog", { name: `Card ${key}-1` });
+  await panel
+    .getByPlaceholder(/Tulis dalam markdown/)
+    .fill("## Rencana\n\n<script>window.__x=1</script>**tebal**");
+  await panel.getByRole("textbox", { name: /Tambah item/ }).click(); // blur saves
+  await expect(panel.getByRole("status")).toHaveText("Tersimpan");
+  await panel.getByRole("textbox", { name: /Tambah item/ }).fill("Langkah satu");
+  await panel.getByRole("textbox", { name: /Tambah item/ }).press("Enter");
+  await expect(panel.getByText("Langkah satu")).toBeVisible();
+  await panel.getByRole("button", { name: "Pratinjau" }).click();
+  await expect(panel.getByRole("heading", { name: "Rencana" })).toBeVisible();
+  await expect(panel.locator("script")).toHaveCount(0);
+  expect(await page.evaluate(() => (window as { __x?: number }).__x)).toBeUndefined();
+  await page.keyboard.press("Escape");
+  await expect(page).not.toHaveURL(/card=/);
+
+  // Commit progress (RIZ-122): required fields, linked card, toast, banner (RIZ-124).
+  await page.getByRole("button", { name: "Commit progress" }).click();
+  const commit = page.getByRole("dialog", { name: "Commit progress" });
+  await commit.getByRole("button", { name: "Simpan commit" }).click();
+  await expect(commit.getByText("Yang selesai wajib diisi.")).toBeVisible();
+  await commit.getByLabel("Apa yang selesai").fill("Board terisi dua card");
+  await commit.getByLabel("Posisi terakhir").fill("Card kedua sudah di atas");
+  await commit.getByLabel("Langkah berikutnya").fill("Tulis catatan teknis");
+  await commit.getByLabel(/Card terkait/).click();
+  await page.getByRole("option", { name: `${key}-1 Card pertama` }).click();
+  await commit.getByLabel("Langkah berikutnya").press("Control+Enter");
+  await expect(page.getByText("Progress tersimpan")).toBeVisible();
+  const banner = page.getByRole("region", { name: "Terakhir kamu di sini" });
+  await expect(banner).toContainText("Card kedua sudah di atas");
+  await expect(banner).toContainText("Tulis catatan teknis");
+  await expect(banner.getByRole("link")).toContainText(`${key}-1`);
+  await expect(page.getByText("Commit terakhir hari ini")).toBeVisible();
+
+  // Timeline (RIZ-123).
+  await page.getByRole("link", { name: "Progress" }).click();
+  await expect(page.getByRole("heading", { name: "Hari ini" })).toBeVisible();
+  await expect(page.getByText("Board terisi dua card")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Ubah commit/ })).toBeVisible();
+
+  // Documents (RIZ-110, RIZ-111, RIZ-114): create, write with "/", autosave, reload, version.
+  await page.getByRole("link", { name: "Dokumen" }).click();
+  await page.getByRole("tab", { name: /Docs/ }).click();
+  await page.getByRole("button", { name: "Buat dokumen" }).first().click();
+  await page.getByRole("dialog").getByLabel("Judul").fill("Catatan teknis");
+  await page.getByRole("dialog").getByRole("button", { name: "Buat dokumen" }).click();
+  await expect(page).toHaveURL(new RegExp(`/p/${key}/docs/[0-9A-Z]+$`));
+  const editor = page.getByRole("textbox", { name: "Isi dokumen" });
+  await editor.click();
+  await page.keyboard.type("/jud");
+  await expect(page.getByRole("listbox", { name: "Sisipkan blok" })).toBeVisible();
+  await page.keyboard.press("Enter"); // first match: Judul 1
+  await page.keyboard.type("Urutan card");
+  await expect(editor).toHaveValue("# Urutan card");
+  await expect(page.getByRole("status")).toHaveText("Tersimpan", { timeout: 10_000 });
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "Isi dokumen" })).toHaveValue("# Urutan card");
+  await page.getByRole("button", { name: "Simpan versi" }).click();
+  await expect(page.getByText("Versi tersimpan")).toBeVisible();
+  await page.getByRole("button", { name: "Riwayat versi" }).click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Riwayat versi" })
+      .getByRole("heading", { name: "Urutan card" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Link the document to a card (RIZ-119) and see it from both sides.
+  await page.goto(`/p/${key}/board?card=2`);
+  const cardPanel = page.getByRole("dialog", { name: `Card ${key}-2` });
+  await cardPanel.getByRole("button", { name: "Kaitkan dokumen" }).click();
+  await page.getByRole("checkbox").last().click();
+  await page.keyboard.press("Escape"); // closes the picker
+  await expect(cardPanel.getByRole("link", { name: /Catatan teknis/ })).toBeVisible();
+  await cardPanel.getByRole("link", { name: /Catatan teknis/ }).click();
+  await expect(page.getByRole("heading", { name: "Dipakai di card" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: new RegExp(`${key}-2\\s*Card kedua`) }),
+  ).toBeVisible();
+
+  // Isolation: another user's project and document answer like missing ones.
+  const [other] = queryLocalD1<{ id: string }>(
+    "SELECT d.id FROM document d JOIN project p ON p.id = d.project_id JOIN user u ON u.id = p.user_id WHERE p.key = 'JJK' AND u.email = 'e2e-desktop@jejak.test' LIMIT 1",
+  );
+  if (!other) throw new Error("seeded document missing");
+  await page.goto("/p/JJK/board");
+  await expect(page.getByRole("heading", { name: "Project tidak ditemukan" })).toBeVisible();
+  await page.goto(`/p/${key}/docs/${other.id}`);
+  await expect(page.getByRole("heading", { name: "Dokumen tidak ditemukan" })).toBeVisible();
+  const status = await page.evaluate(
+    async ([projectKey, id]) =>
+      (await fetch(`/api/v1/projects/${projectKey}/documents/${id}`)).status,
+    [key, other.id] as const,
+  );
+  expect(status).toBe(404);
+});

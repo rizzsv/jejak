@@ -54,7 +54,8 @@ test("a stored dark theme is applied before the app script runs (no flash, RIZ-7
   });
   // Block the app bundle: whatever theme the page has now was set by theme-init.js in <head>,
   // before first paint, not by React after mounting.
-  await page.route("**/src/main.tsx", (route) => route.abort());
+  // Vite adds "?t=…" to the entry once main.tsx has changed during a dev session.
+  await page.route(/\/src\/main\.tsx(\?|$)/, (route) => route.abort());
   await page.goto("/login");
   await expect(page.locator("html")).toHaveClass(/(^|\s)dark(\s|$)/);
   expect(await page.locator("#root").innerHTML()).toBe("");

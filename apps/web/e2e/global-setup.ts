@@ -12,5 +12,8 @@ export default function globalSetup() {
       pnpm(["db:seed", "--email", email.replace("@", `+${scope}@`), "--name", "E2E"]);
     }
   }
-  queryLocalD1("DELETE FROM auth_throttle; DELETE FROM rate_limit;");
+  // The workflow spec creates its own project; start every run from a user with none.
+  queryLocalD1(
+    "DELETE FROM user WHERE email LIKE 'e2e-%+workflow@jejak.test'; DELETE FROM auth_throttle; DELETE FROM rate_limit;",
+  );
 }
