@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  checks:
+    name: Format, typecheck, lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Turborepo's local cache, keyed per commit and restored from the newest earlier entry.
+      - uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
+
+      - run: pnpm format:check
+      - run: pnpm turbo run typecheck lint test build
+
+  e2e:
+    name: Playwright (Chromium desktop, WebKit mobile)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Playwright browsers
+        run: pnpm -C apps/web exec playwright install --with-deps chromium webkit
+
+      # `wrangler dev` needs a session secret. A fresh random one per run; never a stored value.
+      - name: Local secrets for wrangler dev
+        run: echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" > apps/api/.dev.vars
+
+      # The Worker serves apps/web/dist as static assets, so it must exist before `wrangler dev`.
+      - run: pnpm build
+      - run: pnpm e2e
+        env:
+          CI: "true"
+
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 7
