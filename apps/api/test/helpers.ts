@@ -75,6 +75,26 @@ export function createTestApp() {
   return { app, outbox, request, requestMagicLink, signIn };
 }
 
+/*
+ * Test data factories: the one place that knows the minimum valid row for each table. Every
+ * factory takes overrides and returns the inserted row. Sign-in through the real flow lives in
+ * createTestApp().signIn; use insertUser only when a test needs a user without a session.
+ */
+
+export async function insertUser(values: Partial<typeof schema.user.$inferInsert> = {}) {
+  const [row] = await db
+    .insert(schema.user)
+    .values({
+      id: schema.createId(),
+      name: "Test user",
+      email: `${unique("user")}@example.com`,
+      ...values,
+    })
+    .returning();
+  if (row === undefined) throw new Error("user insert returned no row");
+  return row;
+}
+
 export async function insertProject(
   userId: string,
   values: Partial<typeof schema.project.$inferInsert> & { key: string },
@@ -84,5 +104,29 @@ export async function insertProject(
     .values({ userId, name: `Project ${values.key}`, ...values })
     .returning();
   if (row === undefined) throw new Error("insert returned no row");
+  return row;
+}
+
+export async function insertColumn(
+  projectId: string,
+  values: Partial<typeof schema.boardColumn.$inferInsert> = {},
+) {
+  const [row] = await db
+    .insert(schema.boardColumn)
+    .values({ projectId, name: "To do", position: "a0", ...values })
+    .returning();
+  if (row === undefined) throw new Error("column insert returned no row");
+  return row;
+}
+
+export async function insertCard(
+  projectId: string,
+  values: Partial<typeof schema.card.$inferInsert> & { number: number },
+) {
+  const [row] = await db
+    .insert(schema.card)
+    .values({ projectId, title: `Card ${String(values.number)}`, position: "a0", ...values })
+    .returning();
+  if (row === undefined) throw new Error("card insert returned no row");
   return row;
 }

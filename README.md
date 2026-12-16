@@ -96,6 +96,7 @@ everywhere.
 | `pnpm lint`                    | ESLint (type-aware) in every package                                   |
 | `pnpm test`                    | Vitest in every package (API tests run inside workerd with real D1)    |
 | `pnpm e2e`                     | Playwright end-to-end tests (see Tests)                                |
+| `pnpm test:coverage`           | Tests with istanbul coverage per package (`coverage/`), no threshold   |
 | `pnpm format` / `format:check` | Prettier                                                               |
 | `pnpm db:generate`             | Generate a new SQL migration from the Drizzle schema                   |
 | `pnpm db:migrate:local`        | Apply migrations to the local D1                                       |
@@ -128,8 +129,12 @@ runs ESLint and Prettier on staged files.
   Locally it reuses servers already running on :8787 and :5173. **It resets the seeded demo data
   of the e2e users only** (`e2e-*@jejak.test`).
 
-CI (`.github/workflows/ci.yml`) runs format check, typecheck, lint, test and build on every pull
-request and push to `main`, and Playwright as a separate job.
+CI (`.github/workflows/ci.yml`) runs format check, typecheck, lint, tests with coverage and build on
+every pull request and push to `main`, and Playwright as a separate job. The coverage table is in
+the job summary and the reports are a downloadable artifact.
+
+Test data factories (`insertUser`, `insertProject`, `insertColumn`, `insertCard`) live in
+`apps/api/test/helpers.ts`.
 
 ## Configuration
 

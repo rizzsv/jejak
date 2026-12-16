@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage.enabled --coverage.provider=istanbul --coverage.include=src/** --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.reporter=html",
     "cf-typegen": "wrangler types",
     "auth:schema": "auth generate --config scripts/auth-schema.config.ts --output ../../packages/db/src/schema/auth.ts --yes",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
@@ -35,6 +36,7 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.11.3",
     "@vaaleant/config": "workspace:*",
+    "@vitest/coverage-istanbul": "5.1.2",
     "auth": "1.7.30",
     "typescript": "6.0.3",
     "vitest": "5.1.2",

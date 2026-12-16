@@ -2,42 +2,19 @@ import * as schema from "@vaaleant/db";
 import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { db, insertProject, unique } from "./helpers";
+import { db, insertCard, insertColumn, insertProject, insertUser } from "./helpers";
 
 let userId: string;
 
 beforeAll(async () => {
-  const [row] = await db
-    .insert(schema.user)
-    .values({
-      id: schema.createId(),
-      name: "Schema test",
-      email: `${unique("schema")}@example.com`,
-    })
-    .returning();
-  if (row === undefined) throw new Error("user insert failed");
-  userId = row.id;
+  userId = (await insertUser({ name: "Schema test" })).id;
 });
 
 /** Builds one project with a row in every child table and returns the ids. */
 async function buildProjectGraph(key: string) {
   const project = await insertProject(userId, { key });
-  const [column] = await db
-    .insert(schema.boardColumn)
-    .values({ projectId: project.id, name: "To do", position: "a0" })
-    .returning();
-  if (column === undefined) throw new Error("column insert failed");
-  const [card] = await db
-    .insert(schema.card)
-    .values({
-      projectId: project.id,
-      columnId: column.id,
-      number: 1,
-      title: "Card",
-      position: "a0",
-    })
-    .returning();
-  if (card === undefined) throw new Error("card insert failed");
+  const column = await insertColumn(project.id);
+  const card = await insertCard(project.id, { columnId: column.id, number: 1 });
   const [label] = await db
     .insert(schema.label)
     .values({ projectId: project.id, name: "backend" })

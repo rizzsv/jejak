@@ -37,7 +37,20 @@ jobs:
           restore-keys: turbo-${{ runner.os }}-
 
       - run: pnpm format:check
-      - run: pnpm turbo run typecheck lint test build
+      # Tests run once, with coverage (istanbul, also inside workerd). No threshold yet (RIZ-67).
+      - run: pnpm turbo run typecheck lint test:coverage build
+
+      - name: Coverage summary
+        if: always()
+        run: node scripts/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: |
+            apps/*/coverage
+            packages/*/coverage
+          retention-days: 14
 
   e2e:
     name: Playwright (Chromium desktop, WebKit mobile)

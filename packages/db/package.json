@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage.enabled --coverage.provider=istanbul --coverage.include=src/** --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.reporter=html",
     "db:generate": "drizzle-kit generate",
     "db:seed": "tsx scripts/seed.ts"
   },
@@ -19,6 +20,7 @@
   "devDependencies": {
     "@types/node": "22.20.8",
     "@vaaleant/config": "workspace:*",
+    "@vitest/coverage-istanbul": "5.1.2",
     "drizzle-kit": "0.31.11",
     "tsx": "4.23.16",
     "typescript": "6.0.3",
