@@ -140,6 +140,12 @@
   --spacing-sidebar-collapsed: 56px;
   --spacing-drawer: 280px;
   --spacing-command-list: 360px;
+  --spacing-textarea: 176px; /* 8 lines of 20px + 16px padding */
+  --spacing-panel: 480px; /* card side panel on wide screens */
+  --spacing-column: 288px; /* board column on tablet and up */
+  --spacing-column-mobile: 85vw; /* board column on phones: the next column peeks in */
+  --spacing-dialog: calc(100dvh - 32px); /* tallest a dialog gets before it scrolls */
+  --spacing-editor: 60dvh; /* document editor and preview height */
 
   /* Type scale (px / line-height). */
   --text-xs: 12px;
@@ -167,6 +173,7 @@
   --font-mono:
     "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
+  --radius-sm: 4px; /* checkbox, segmented control item */
   --radius-md: 6px;
   --radius-lg: 8px;
 
@@ -181,6 +188,8 @@
   --animate-pop-out: pop-out var(--duration-fast) var(--ease-out);
   --animate-slide-in-left: slide-in-left var(--duration-base) var(--ease-out);
   --animate-slide-out-left: slide-out-left var(--duration-fast) var(--ease-out);
+  --animate-slide-in-right: slide-in-right var(--duration-base) var(--ease-out);
+  --animate-slide-out-right: slide-out-right var(--duration-fast) var(--ease-out);
   --animate-spin: spin 800ms linear infinite;
   --animate-pulse: pulse 1600ms ease-in-out infinite;
 
@@ -214,6 +223,16 @@
   @keyframes slide-out-left {
     to {
       transform: translateX(-100%);
+    }
+  }
+  @keyframes slide-in-right {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes slide-out-right {
+    to {
+      transform: translateX(100%);
     }
   }
   @keyframes spin {
@@ -323,5 +342,75 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Rendered markdown (card description, documents). Tokens only; no decoration. */
+@layer components {
+  .markdown {
+    @apply text-base text-foreground;
+    overflow-wrap: anywhere;
+  }
+  .markdown > * + * {
+    margin-top: var(--spacing-3);
+  }
+  .markdown h1 {
+    @apply text-2xl font-semibold;
+  }
+  .markdown h2 {
+    @apply text-xl font-semibold;
+    margin-top: var(--spacing-6);
+  }
+  .markdown h3 {
+    @apply text-lg font-semibold;
+    margin-top: var(--spacing-4);
+  }
+  .markdown h4,
+  .markdown h5,
+  .markdown h6 {
+    @apply text-base font-semibold;
+  }
+  .markdown ul {
+    list-style: disc;
+    padding-left: var(--spacing-6);
+  }
+  .markdown ol {
+    list-style: decimal;
+    padding-left: var(--spacing-6);
+  }
+  .markdown li + li {
+    margin-top: var(--spacing-1);
+  }
+  .markdown a {
+    @apply text-primary underline underline-offset-2;
+  }
+  .markdown code {
+    @apply rounded-sm bg-muted font-mono text-sm;
+    padding: 0 var(--spacing-1);
+  }
+  .markdown pre {
+    @apply overflow-x-auto rounded-md border border-border bg-surface p-3;
+  }
+  .markdown pre code {
+    @apply bg-transparent p-0;
+  }
+  .markdown blockquote {
+    @apply border-l-2 border-border pl-3 text-muted-foreground;
+  }
+  .markdown hr {
+    @apply border-border;
+  }
+  .markdown table {
+    @apply block border-collapse overflow-x-auto text-sm;
+  }
+  .markdown th,
+  .markdown td {
+    @apply border border-border px-2 py-1 text-left;
+  }
+  .markdown th {
+    @apply bg-surface font-medium;
+  }
+  .markdown img {
+    max-width: 100%;
   }
 }

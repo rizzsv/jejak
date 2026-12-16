@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
 import { sessionQuery } from "@/lib/queries";
+import { isTypingTarget } from "@/lib/typing-target";
 import { usePersistedBoolean } from "@/lib/use-persisted-boolean";
 import { strings } from "@/strings";
 
@@ -20,13 +21,6 @@ export const Route = createFileRoute("/_app")({
   },
   component: AppLayout,
 });
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
-  );
-}
 
 function AppLayout() {
   const [collapsed, setCollapsed] = usePersistedBoolean("jejak-sidebar-collapsed", false);

@@ -1,12 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { FileText, History, Kanban, LayoutList, Monitor, Moon, Sun } from "lucide-react";
+import {
+  FileText,
+  GitCommitHorizontal,
+  History,
+  Kanban,
+  LayoutList,
+  Monitor,
+  Moon,
+  Sun,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { projectsQuery } from "@/lib/queries";
 import { strings } from "@/strings";
 import { THEMES, useTheme } from "@/theme";
 import type { Theme } from "@/theme";
+import { requestCommitDialog } from "./commit-dialog";
 import { ColorDot } from "./ui/misc";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 import {
@@ -26,7 +36,7 @@ export const PROJECT_TABS = [
 
 export const THEME_ICONS: Record<Theme, LucideIcon> = { light: Sun, dark: Moon, system: Monitor };
 
-/** Opens on Ctrl+K / Cmd+K. This session covers navigation and theme only (RIZ-96). */
+/** Opens on Ctrl+K / Cmd+K: projects, tabs and actions of the current project, theme (RIZ-96). */
 export function CommandMenu({
   open,
   onOpenChange,
@@ -112,6 +122,18 @@ export function CommandMenu({
             </CommandGroup>
             {projectKey ? (
               <CommandGroup heading={strings.command.groupTabs}>
+                <CommandItem
+                  value={`action ${strings.progress.open}`}
+                  onSelect={() => {
+                    run(requestCommitDialog);
+                  }}
+                >
+                  <GitCommitHorizontal aria-hidden="true" />
+                  {strings.progress.open}
+                  <span className="ml-auto font-mono text-xs text-muted-foreground">
+                    {strings.progress.shortcut}
+                  </span>
+                </CommandItem>
                 {PROJECT_TABS.map((tab) => (
                   <CommandItem
                     key={tab.to}

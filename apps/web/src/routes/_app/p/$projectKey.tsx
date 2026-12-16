@@ -1,15 +1,18 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, Outlet, useRouter } from "@tanstack/react-router";
-import { SearchX } from "lucide-react";
+import { GitCommitHorizontal, SearchX } from "lucide-react";
+import { useEffect, useState } from "react";
 import { projectKeySchema } from "@vaaleant/shared";
+import { CommitDialog, OPEN_COMMIT_EVENT } from "@/components/commit-dialog";
 import { PROJECT_TABS } from "@/components/command-menu";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState, errorMessage } from "@/components/error-state";
 import { Button } from "@/components/ui/button";
-import { ColorDot, Skeleton } from "@/components/ui/misc";
+import { ColorDot, Kbd, Skeleton, Tooltip } from "@/components/ui/misc";
 import { ApiRequestError } from "@/lib/api";
 import { formatFullDate, formatRelativeDate } from "@/lib/format-date";
 import { projectQuery } from "@/lib/queries";
+import { isTypingTarget } from "@/lib/typing-target";
 import { strings } from "@/strings";
 
 export const Route = createFileRoute("/_app/p/$projectKey")({
@@ -32,6 +35,30 @@ export const Route = createFileRoute("/_app/p/$projectKey")({
 function ProjectLayout() {
   const { projectKey } = Route.useParams();
   const { data: project } = useSuspenseQuery(projectQuery(projectKey));
+  const [commitOpen, setCommitOpen] = useState(false);
+  const canCommit = project.status === "active";
+
+  // Shift+C anywhere in the project, and the palette / empty states through OPEN_COMMIT_EVENT.
+  useEffect(() => {
+    if (!canCommit) return undefined;
+    const open = () => {
+      setCommitOpen(true);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "C" || !event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      if (isTypingTarget(event.target) || document.querySelector("[role=dialog]")) return;
+      event.preventDefault();
+      open();
+    };
+    window.addEventListener(OPEN_COMMIT_EVENT, open);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener(OPEN_COMMIT_EVENT, open);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [canCommit]);
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
@@ -44,6 +71,31 @@ function ProjectLayout() {
             <span className="rounded-md bg-muted px-2 text-xs text-muted-foreground">
               {strings.project.archived}
             </span>
+          ) : null}
+          {canCommit ? (
+            <Tooltip
+              side="bottom"
+              content={
+                <span className="flex items-center gap-1">
+                  {strings.progress.open}{" "}
+                  <Kbd className="border-background/40 text-background">
+                    {strings.progress.shortcut}
+                  </Kbd>
+                </span>
+              }
+            >
+              <Button
+                size="sm"
+                className="ml-auto"
+                aria-keyshortcuts="Shift+C"
+                onClick={() => {
+                  setCommitOpen(true);
+                }}
+              >
+                <GitCommitHorizontal aria-hidden="true" />
+                {strings.progress.open}
+              </Button>
+            </Tooltip>
           ) : null}
         </div>
         <p className="text-sm text-muted-foreground">
@@ -72,6 +124,9 @@ function ProjectLayout() {
       <section className="flex flex-1 flex-col">
         <Outlet />
       </section>
+      {canCommit ? (
+        <CommitDialog projectKey={projectKey} open={commitOpen} onOpenChange={setCommitOpen} />
+      ) : null}
     </div>
   );
 }

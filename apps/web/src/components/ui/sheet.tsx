@@ -28,3 +28,28 @@ export function SheetContent({
     </DialogPrimitive.Portal>
   );
 }
+
+/**
+ * Right-hand panel (card detail): side panel of 480px from 1024px up, full screen below.
+ * Focus trap, Esc and focus return come from Radix Dialog.
+ */
+export function SidePanelContent({
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof DialogPrimitive.Content>) {
+  return (
+    <DialogPrimitive.Portal>
+      <DialogOverlay className="hidden lg:block" />
+      <DialogPrimitive.Content
+        className={cn(
+          "fixed inset-0 z-50 flex flex-col bg-background data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in lg:left-auto lg:w-panel lg:border-l lg:border-border lg:shadow-md lg:data-[state=closed]:animate-slide-out-right lg:data-[state=open]:animate-slide-in-right",
+          className,
+        )}
+        {...props}
+      >
+        {children}
+      </DialogPrimitive.Content>
+    </DialogPrimitive.Portal>
+  );
+}

@@ -4,6 +4,7 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { TooltipProvider } from "./components/ui/misc";
+import { Toaster } from "./components/ui/toaster";
 import { ApiRequestError } from "./lib/api";
 import { routeTree } from "./routeTree.gen";
 import { ThemeProvider } from "./theme";
@@ -63,10 +64,11 @@ createRoot(rootElement).render(
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delayDuration={400}>
           <RouterProvider router={router} />
+          <Toaster />
         </TooltipProvider>
         {QueryDevtools ? (
           <Suspense fallback={null}>
-            <QueryDevtools buttonPosition="bottom-right" />
+            <QueryDevtools buttonPosition="bottom-left" />
           </Suspense>
         ) : null}
       </QueryClientProvider>
