@@ -1,0 +1,50 @@
+import { expect, test } from "@playwright/test";
+import { e2eEmail } from "./local-db";
+import { signIn } from "./sign-in";
+
+/** Seconds of a CSS time value such as "0.2s" or "1e-05s". */
+function seconds(value: string): number {
+  return value.endsWith("ms") ? parseFloat(value) / 1000 : parseFloat(value);
+}
+
+test.describe("motion (RIZ-75)", () => {
+  // One user for both tests: run them one after the other so the magic links do not cross.
+  test.describe.configure({ mode: "serial" });
+
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    test(`dialogs ${reducedMotion === "reduce" ? "open without animation" : "animate 200ms"} with prefers-reduced-motion: ${reducedMotion}`, async ({
+      page,
+    }, testInfo) => {
+      await page.emulateMedia({ reducedMotion });
+      await signIn(page, e2eEmail(testInfo.project.name, "design"));
+      await expect(page.getByRole("main")).toBeVisible();
+
+      await page.keyboard.press("ControlOrMeta+k");
+      const dialog = page.getByRole("dialog", { name: "Palet perintah" });
+      await expect(dialog).toBeVisible();
+
+      const duration = seconds(
+        await dialog.evaluate((element) => getComputedStyle(element).animationDuration),
+      );
+      if (reducedMotion === "reduce") {
+        expect(duration).toBeLessThan(0.001);
+      } else {
+        expect(duration).toBeCloseTo(0.2, 3);
+      }
+    });
+  }
+});
+
+test("a stored dark theme is applied before the app script runs (no flash, RIZ-76)", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem("jejak-theme", "dark");
+  });
+  // Block the app bundle: whatever theme the page has now was set by theme-init.js in <head>,
+  // before first paint, not by React after mounting.
+  await page.route("**/src/main.tsx", (route) => route.abort());
+  await page.goto("/login");
+  await expect(page.locator("html")).toHaveClass(/(^|\s)dark(\s|$)/);
+  expect(await page.locator("#root").innerHTML()).toBe("");
+});
