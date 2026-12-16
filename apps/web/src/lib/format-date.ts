@@ -22,3 +22,11 @@ export function formatRelativeDate(iso: string, now: Date = new Date()): string 
 export function formatFullDate(iso: string): string {
   return full.format(new Date(iso));
 }
+
+/** A project counts as left alone after this many days without a progress commit (RIZ-95). */
+export const STALE_AFTER_DAYS = 14;
+
+/** True when `iso` is more than STALE_AFTER_DAYS before `now`. */
+export function isStale(iso: string, now: Date = new Date()): boolean {
+  return now.getTime() - new Date(iso).getTime() > STALE_AFTER_DAYS * DAY_MS;
+}

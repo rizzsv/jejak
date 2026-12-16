@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { api, unwrap } from "./api";
 import { authClient } from "./auth-client";
 
@@ -14,8 +14,22 @@ export const sessionQuery = queryOptions({
 
 export const projectsQuery = queryOptions({
   queryKey: ["projects", "active"],
-  // The sidebar shows the first page; pagination UI arrives with the dashboard (RIZ-91).
+  // The sidebar and palette show the first 50; the dashboard pages through all of them.
   queryFn: () => unwrap(api.api.v1.projects.$get({ query: { status: "active", limit: "50" } })),
+  staleTime: 60 * 1000,
+});
+
+/** Dashboard list (RIZ-95): 20 per page, newest commit first, "Muat lagi" for the next page. */
+export const projectPagesQuery = infiniteQueryOptions({
+  queryKey: ["projects", "active", "pages"],
+  queryFn: ({ pageParam }) =>
+    unwrap(
+      api.api.v1.projects.$get({
+        query: { status: "active", limit: "20", ...(pageParam ? { cursor: pageParam } : {}) },
+      }),
+    ),
+  initialPageParam: null as string | null,
+  getNextPageParam: (lastPage) => lastPage.nextCursor,
   staleTime: 60 * 1000,
 });
 

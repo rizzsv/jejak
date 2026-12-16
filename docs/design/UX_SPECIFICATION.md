@@ -46,7 +46,7 @@ behavior the backend will support in that milestone; they are not built yet.
 | Error       | Empty or invalid email: message under the field, focus back to it. Rate limited: wait time, resend disabled with countdown. Network: "Link belum terkirim…". Expired or used link: banner "Link masuk sudah kedaluwarsa atau sudah dipakai…". GitHub failed: banner with email alternative. GitHub not configured: explained under the button |
 | Success     | "Cek email kamu": 15 minutes, single use, "Kirim ulang" after 30s, "Pakai email lain"                                                                                                                                                                                                                                                         |
 
-## Dashboard `/` (MVP M4, RIZ-95; today a redirect)
+## Dashboard `/` (Built in part, RIZ-95; the rest waits for M4/M7 APIs)
 
 | Aspect      | Spec                                                                                                                     |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -60,8 +60,20 @@ behavior the backend will support in that milestone; they are not built yet.
 | Error       | Error state with "Coba lagi"                                                                                             |
 | Success     | n/a (read-only list)                                                                                                     |
 
-Today: `/` redirects to the most recently active project; with no projects it shows the empty
-state **without** a button, because creating projects is not built.
+Built (`apps/web/src/routes/_app/index.tsx`, e2e `dashboard.spec.ts`):
+
+- Active projects, 20 per page with "Muat lagi", in the API order (last commit, newest first).
+- Row: color dot, name, key (mono), "Commit <relative date>" with the full date as a tooltip, or
+  "Belum ada commit". Rows are 36px (44px on touch); on phones the date moves to a second line.
+- "Lama tidak disentuh" in secondary text when the last commit (or, with no commit, the creation
+  date) is more than 14 days old. Not a badge, not red.
+- Keyboard: one row in the tab order; ↑ ↓ Home End move, Enter opens the board.
+- Reached from "Semua project" in the sidebar and the command palette; sign-in lands here.
+- Empty state **without** a button, loading skeleton of five rows, error state with "Coba lagi".
+
+Waiting for an API (shown nowhere until it exists): "Buat project" and archived projects (RIZ-94),
+next step of the last commit (progress commit API, M7), number of cards In progress (board API,
+M5), sort by name or last change.
 
 ## Project header and tabs `/p/:key` (Built)
 

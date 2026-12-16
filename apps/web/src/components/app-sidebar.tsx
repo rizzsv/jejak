@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { LogOut, PanelLeft, Search } from "lucide-react";
+import { LayoutList, LogOut, PanelLeft, Search } from "lucide-react";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/cn";
@@ -79,12 +79,39 @@ export function AppSidebar({
       </Button>
 
       <nav aria-label={strings.nav.mainNav} className="min-h-0 flex-1 overflow-y-auto">
+        <AllProjectsLink collapsed={collapsed} onNavigate={onNavigate} />
         <ProjectList collapsed={collapsed} onNavigate={onNavigate} />
       </nav>
 
       <UserMenu collapsed={collapsed} />
     </div>
   );
+}
+
+const navLinkClass =
+  "flex h-control-sm tap-target items-center gap-2 rounded-md px-2 text-base text-muted-foreground transition-fast hover:bg-muted hover:text-foreground data-[status=active]:bg-muted data-[status=active]:font-medium data-[status=active]:text-foreground";
+
+/** The dashboard (RIZ-95), the list of every project. */
+function AllProjectsLink({
+  collapsed,
+  onNavigate,
+}: {
+  collapsed: boolean;
+  onNavigate?: (() => void) | undefined;
+}) {
+  const link = (
+    <Link
+      to="/"
+      onClick={onNavigate}
+      activeOptions={{ exact: true }}
+      aria-label={collapsed ? strings.nav.allProjects : undefined}
+      className={cn(navLinkClass, collapsed && "justify-center")}
+    >
+      <LayoutList className="size-4" aria-hidden="true" />
+      {collapsed ? null : <span className="truncate">{strings.nav.allProjects}</span>}
+    </Link>
+  );
+  return collapsed ? <Tooltip content={strings.nav.allProjects}>{link}</Tooltip> : link;
 }
 
 function ProjectList({
@@ -133,10 +160,7 @@ function ProjectList({
               params={{ projectKey: project.key }}
               onClick={onNavigate}
               aria-label={collapsed ? `${project.name} (${project.key})` : undefined}
-              className={cn(
-                "flex h-control-sm tap-target items-center gap-2 rounded-md px-2 text-base text-muted-foreground transition-fast hover:bg-muted hover:text-foreground data-[status=active]:bg-muted data-[status=active]:font-medium data-[status=active]:text-foreground",
-                collapsed && "justify-center",
-              )}
+              className={cn(navLinkClass, collapsed && "justify-center")}
               activeOptions={{ exact: false }}
             >
               <ColorDot color={project.color} />

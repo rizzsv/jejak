@@ -8,43 +8,41 @@ function seconds(value: string): number {
   return value.endsWith("ms") ? parseFloat(value) / 1000 : parseFloat(value);
 }
 
-test.describe("motion (RIZ-75)", () => {
-  // One user for both tests: run them one after the other so the magic links do not cross.
-  test.describe.configure({ mode: "serial" });
+// One sign-in checks both motion settings: magic-link verification is rate limited per IP.
+test("dialogs and panels animate 200ms, and open without animation with prefers-reduced-motion: reduce (RIZ-75)", async ({
+  page,
+}, testInfo) => {
+  await signIn(page, e2eEmail(testInfo.project.name, "design"));
+  await expect(page.getByRole("main")).toBeVisible();
 
   for (const reducedMotion of ["no-preference", "reduce"] as const) {
-    test(`dialogs and panels ${reducedMotion === "reduce" ? "open without animation" : "animate 200ms"} with prefers-reduced-motion: ${reducedMotion}`, async ({
-      page,
-    }, testInfo) => {
-      await page.emulateMedia({ reducedMotion });
-      await signIn(page, e2eEmail(testInfo.project.name, "design"));
-      await expect(page.getByRole("main")).toBeVisible();
+    await page.emulateMedia({ reducedMotion });
+    const expectOpenAnimation = async (element: Locator) => {
+      const duration = seconds(
+        await element.evaluate((node) => getComputedStyle(node).animationDuration),
+      );
+      if (reducedMotion === "reduce") {
+        expect(duration, reducedMotion).toBeLessThan(0.001);
+      } else {
+        expect(duration, reducedMotion).toBeCloseTo(0.2, 3);
+      }
+    };
 
-      await page.keyboard.press("ControlOrMeta+k");
-      const dialog = page.getByRole("dialog", { name: "Palet perintah" });
-      await expect(dialog).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+k");
+    const dialog = page.getByRole("dialog", { name: "Palet perintah" });
+    await expect(dialog).toBeVisible();
+    await expectOpenAnimation(dialog);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
 
-      const expectOpenAnimation = async (element: Locator) => {
-        const duration = seconds(
-          await element.evaluate((node) => getComputedStyle(node).animationDuration),
-        );
-        if (reducedMotion === "reduce") {
-          expect(duration).toBeLessThan(0.001);
-        } else {
-          expect(duration).toBeCloseTo(0.2, 3);
-        }
-      };
-      await expectOpenAnimation(dialog);
-
-      // The side panel: the navigation drawer on a phone-sized viewport.
-      await page.keyboard.press("Escape");
-      await expect(dialog).toBeHidden();
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.getByRole("button", { name: "Buka menu" }).click();
-      const drawer = page.getByRole("dialog", { name: "Navigasi utama" });
-      await expect(drawer).toBeVisible();
-      await expectOpenAnimation(drawer);
-    });
+    // The side panel: the navigation drawer on a phone-sized viewport.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Buka menu" }).click();
+    const drawer = page.getByRole("dialog", { name: "Navigasi utama" });
+    await expect(drawer).toBeVisible();
+    await expectOpenAnimation(drawer);
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
   }
 });
 

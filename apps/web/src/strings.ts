@@ -39,6 +39,7 @@ export const strings = {
     oauthFailed: "Login GitHub gagal. Coba lagi, atau masuk lewat email.",
   },
   nav: {
+    allProjects: "Semua project",
     projects: "Project",
     noProjects: "Belum ada project aktif.",
     search: "Cari…",
@@ -70,6 +71,17 @@ export const strings = {
     groupTabs: "Tab project ini",
     groupTheme: "Tema",
     themeTo: (label: string) => `Tema: ${label}`,
+  },
+  dashboard: {
+    title: "Project",
+    listLabel: "Daftar project, urut dari commit terakhir",
+    count: (count: number, more: boolean) => `${String(count)}${more ? "+" : ""} project aktif`,
+    lastCommit: (date: string) => `Commit ${date}`,
+    noCommit: "Belum ada commit",
+    stale: "Lama tidak disentuh",
+    loadMore: "Muat lagi",
+    loadMoreError: "Project berikutnya gagal dimuat. Coba lagi.",
+    loadError: "Daftar project gagal dimuat.",
   },
   project: {
     tabs: "Tab project",

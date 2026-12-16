@@ -120,9 +120,11 @@ runs ESLint and Prettier on staged files.
 - `apps/web`: unit tests for the magic-link form, safe redirect paths and date formatting.
 - `apps/web/e2e`: Playwright against the real local stack (`wrangler dev` + Vite), desktop
   Chromium and mobile WebKit (iPhone 13). Covers the guarded-route redirect, magic-link sign-in
-  back to the requested page, single-use links and the not-found project page. Global setup
-  migrates and seeds the local D1 for two test users and clears the auth rate-limit tables; the
-  test reads the magic-link token from the local D1 instead of email.
+  back to the requested page, single-use links, the not-found project page, the dashboard list and
+  its keyboard navigation, reduced motion, the theme script and the `/design` page. Global setup
+  migrates and seeds the local D1 for the test users and clears the auth rate-limit tables; the
+  test reads the magic-link token from the local D1 instead of email. Magic-link verification is
+  rate limited (10 per minute per IP) in every environment, so each spec signs in once.
 
   ```sh
   pnpm -C apps/web exec playwright install chromium webkit   # once

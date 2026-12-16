@@ -118,7 +118,8 @@ Tailwind defaults are kept. The app uses one main breakpoint:
 | ≥ 768px (`md`)  | Fixed sidebar (240px, collapsible to 56px with `[`); content beside it              |
 | ≥ 1024px (`lg`) | Card detail opens as a side panel next to the board (Kanban milestone)              |
 
-Wireframes are drawn at 390px (mobile) and 1440px (desktop), per RIZ-72. Touch devices
+There are no Figma wireframes or mockups (DECISIONS #54): screens are built in code and checked in
+the browser at 390px (mobile) and 1440px (desktop). Touch devices
 (`pointer: coarse`) get 44px controls through the `tap-target` utility and `coarse:` variant,
 independent of width.
 

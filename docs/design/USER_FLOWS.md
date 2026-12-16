@@ -129,7 +129,7 @@ flowchart LR
 
 | Step | Screen     | Components                             | System response                                        | Status           |
 | ---- | ---------- | -------------------------------------- | ------------------------------------------------------ | ---------------- |
-| 1    | Dashboard  | Project rows (name, key, last commit)  | Sorted by last commit, newest first                    | MVP M4 (RIZ-95)  |
+| 1    | Dashboard  | Project rows (name, key, last commit)  | Sorted by last commit, newest first                    | Built (RIZ-95)   |
 | 2    | Board      | Alert banner, KanbanColumn, KanbanCard | Banner shows last commit's position and next step      | MVP M5, M7       |
 | 3    | Board      | dnd-kit, keyboard move                 | Order saved with one write (ADR 0005); survives reload | MVP M5 (RIZ-103) |
 | 4    | Card panel | Sheet (right), Textarea, Badge         | Opens beside the board, URL updates, Esc closes        | MVP M5 (RIZ-105) |
@@ -198,7 +198,7 @@ flowchart LR
 | Click | From      | To                            | What makes it possible                                      | Status           |
 | ----- | --------- | ----------------------------- | ----------------------------------------------------------- | ---------------- |
 | 0     | Sign-in   | Dashboard                     | Session lasts; returning users land on `/`                  | Built (session)  |
-| 1     | Dashboard | Board of that project         | Projects sorted by last commit (API already sorts this way) | MVP M4 (RIZ-95)  |
+| 1     | Dashboard | Board of that project         | Projects sorted by last commit (API already sorts this way) | Built (RIZ-95)   |
 | 2     | Banner    | Linked card in the card panel | Banner shows last position, next step and the linked card   | MVP M7 (RIZ-124) |
 
 Count check: 2 clicks. With the command palette it is Ctrl/Cmd+K, type, Enter, then one click.

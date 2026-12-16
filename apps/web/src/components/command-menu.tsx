@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { FileText, History, Kanban, Monitor, Moon, Sun } from "lucide-react";
+import { FileText, History, Kanban, LayoutList, Monitor, Moon, Sun } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { projectsQuery } from "@/lib/queries";
@@ -77,30 +77,39 @@ export function CommandMenu({
           />
           <CommandList>
             <CommandEmpty>{strings.command.empty}</CommandEmpty>
-            {projects.data && projects.data.items.length > 0 ? (
-              <CommandGroup heading={strings.command.groupProjects}>
-                {projects.data.items.map((project) => (
-                  <CommandItem
-                    key={project.id}
-                    value={`${project.key} ${project.name}`}
-                    onSelect={() => {
-                      run(() => {
-                        void navigate({
-                          to: "/p/$projectKey/board",
-                          params: { projectKey: project.key },
-                        });
+            <CommandGroup heading={strings.command.groupProjects}>
+              <CommandItem
+                value={strings.nav.allProjects}
+                onSelect={() => {
+                  run(() => {
+                    void navigate({ to: "/" });
+                  });
+                }}
+              >
+                <LayoutList aria-hidden="true" />
+                {strings.nav.allProjects}
+              </CommandItem>
+              {projects.data?.items.map((project) => (
+                <CommandItem
+                  key={project.id}
+                  value={`${project.key} ${project.name}`}
+                  onSelect={() => {
+                    run(() => {
+                      void navigate({
+                        to: "/p/$projectKey/board",
+                        params: { projectKey: project.key },
                       });
-                    }}
-                  >
-                    <ColorDot color={project.color} />
-                    <span className="truncate">{project.name}</span>
-                    <span className="ml-auto font-mono text-xs text-muted-foreground">
-                      {project.key}
-                    </span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            ) : null}
+                    });
+                  }}
+                >
+                  <ColorDot color={project.color} />
+                  <span className="truncate">{project.name}</span>
+                  <span className="ml-auto font-mono text-xs text-muted-foreground">
+                    {project.key}
+                  </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
             {projectKey ? (
               <CommandGroup heading={strings.command.groupTabs}>
                 {PROJECT_TABS.map((tab) => (
