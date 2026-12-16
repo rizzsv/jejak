@@ -14,6 +14,7 @@ import { formatFullDate, formatRelativeDate } from "@/lib/format-date";
 import { projectQuery } from "@/lib/queries";
 import { isTypingTarget } from "@/lib/typing-target";
 import { strings } from "@/strings";
+import { Icon } from "@/components/ui/icon";
 
 export const Route = createFileRoute("/_app/p/$projectKey")({
   loader: async ({ context, params }) => {
@@ -92,7 +93,7 @@ function ProjectLayout() {
                   setCommitOpen(true);
                 }}
               >
-                <GitCommitHorizontal aria-hidden="true" />
+                <Icon icon={GitCommitHorizontal} />
                 {strings.progress.open}
               </Button>
             </Tooltip>

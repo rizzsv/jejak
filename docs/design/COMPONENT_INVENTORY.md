@@ -58,8 +58,9 @@ semantic tokens, so it works in light and dark without extra classes.
 | ScrollArea                       | `ui/scroll-area.tsx`                     | Radix ScrollArea, 8px token-colored thumb; viewport is a focusable labelled region               | keyboard scrolling, vertical and horizontal                                           |
 
 RIZ-76 lists 20 base components; all 20 exist and are shown in light and dark on `/design`. Calendar
-is not used by a screen yet: the card due date keeps the native date input (DECISIONS #63). The `<Icon>` wrapper does
-not exist yet; icons use `size-4` directly.
+is not used by a screen yet: the card due date keeps the native date input (DECISIONS #63). Every icon renders through
+`ui/icon.tsx` (`<Icon icon={Plus} />`): 16px, 2px stroke, `aria-hidden`; a size class such as
+`size-3` replaces the default.
 
 ## Needed next, by flow
 
@@ -67,7 +68,6 @@ not exist yet; icons use `size-4` directly.
 | -------------------- | ----------------------------- | -------- | -------------------------------------- |
 | Shortcut help dialog | `?` dialog (RIZ-97)           | P1       | Lists every shortcut from one registry |
 | Column management    | Rename, add, delete (RIZ-104) | P1       | Not built in Phase 2 (DECISIONS #62)   |
-| `<Icon>` wrapper     | RIZ-76                        | P1       | Fixes size 16 and stroke               |
 | Resume card          | Phase 1.5 (RIZ-144)           | P2       | Not in the MVP                         |
 
 Not planned: carousel, hover card, menubar, navigation menu, slider, toggle, breadcrumb (the PRD

@@ -7,6 +7,7 @@ import { errorMessage } from "../error-state";
 import { strings } from "@/strings";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { Icon } from "@/components/ui/icon";
 
 /**
  * Inline "Tambah card" at the bottom of a column (RIZ-100). Enter saves and keeps the field open
@@ -71,7 +72,7 @@ export function AddCard({
           onOpenChange(true);
         }}
       >
-        <Plus aria-hidden="true" />
+        <Icon icon={Plus} />
         {strings.board.addCard}
       </Button>
     );

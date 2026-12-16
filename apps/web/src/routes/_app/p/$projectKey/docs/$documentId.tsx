@@ -20,6 +20,7 @@ import { api, ApiRequestError, send } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { documentQuery, projectQuery } from "@/lib/queries";
 import { strings } from "@/strings";
+import { Icon } from "@/components/ui/icon";
 
 /*
  * Document editor (RIZ-110, RIZ-113, RIZ-114): markdown source with a "/" block menu, preview or
@@ -111,7 +112,7 @@ function DocumentEditor({ projectKey, initial }: { projectKey: string; initial: 
       <div className="flex flex-wrap items-center gap-2">
         <Button asChild variant="ghost" size="sm" className="-ml-3">
           <Link to="/p/$projectKey/docs" params={{ projectKey }} search={{ type: initial.type }}>
-            <ArrowLeft aria-hidden="true" />
+            <Icon icon={ArrowLeft} />
             {strings.documents.back}
           </Link>
         </Button>
@@ -149,7 +150,7 @@ function DocumentEditor({ projectKey, initial }: { projectKey: string; initial: 
                 saveVersion.mutate();
               }}
             >
-              {saveVersion.isPending ? null : <Save aria-hidden="true" />}
+              {saveVersion.isPending ? null : <Icon icon={Save} />}
               {strings.documents.saveVersion}
             </Button>
           )}
@@ -160,7 +161,7 @@ function DocumentEditor({ projectKey, initial }: { projectKey: string; initial: 
               setVersionsOpen(true);
             }}
           >
-            <History aria-hidden="true" />
+            <Icon icon={History} />
             {strings.documents.versions}
           </Button>
           {readOnly ? null : (
@@ -173,7 +174,7 @@ function DocumentEditor({ projectKey, initial }: { projectKey: string; initial: 
                 setDeleting(true);
               }}
             >
-              <Trash2 aria-hidden="true" />
+              <Icon icon={Trash2} />
             </Button>
           )}
         </div>

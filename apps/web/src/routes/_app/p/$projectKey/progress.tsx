@@ -22,6 +22,7 @@ import { cn } from "@/lib/cn";
 import { formatDayHeading, formatFullDate, formatTime, localDayKey } from "@/lib/format-date";
 import { commitPagesQuery, projectQuery } from "@/lib/queries";
 import { strings } from "@/strings";
+import { Icon } from "@/components/ui/icon";
 
 /*
  * Progress timeline (RIZ-123): every commit, newest first, grouped by day. A commit can be edited
@@ -87,7 +88,7 @@ function ProgressTimeline() {
         action={
           canWrite ? (
             <Button onClick={requestCommitDialog}>
-              <GitCommitHorizontal aria-hidden="true" />
+              <Icon icon={GitCommitHorizontal} />
               {strings.progress.open}
             </Button>
           ) : undefined
@@ -218,7 +219,7 @@ function TimelineItem({
               title={strings.progress.editableUntil(formatFullDate(commit.editableUntil))}
               onClick={onEdit}
             >
-              <Pencil aria-hidden="true" />
+              <Icon icon={Pencil} />
             </Button>
             <Button
               variant="ghost"
@@ -226,7 +227,7 @@ function TimelineItem({
               aria-label={`${strings.common.delete} commit ${formatTime(commit.createdAt)}`}
               onClick={onDelete}
             >
-              <Trash2 aria-hidden="true" />
+              <Icon icon={Trash2} />
             </Button>
           </span>
         ) : null}

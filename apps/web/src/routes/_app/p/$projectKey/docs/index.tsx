@@ -21,6 +21,7 @@ import { apiFieldErrors, zodFieldErrors } from "@/lib/form-errors";
 import type { FieldErrors } from "@/lib/form-errors";
 import { documentsQuery, projectQuery } from "@/lib/queries";
 import { strings } from "@/strings";
+import { Icon } from "@/components/ui/icon";
 
 /*
  * Document list (RIZ-110, RIZ-112): PRD, ERD and Docs as tabs, newest change first. The tab is a
@@ -76,7 +77,7 @@ function DocumentList() {
               setCreating(true);
             }}
           >
-            <Plus aria-hidden="true" />
+            <Icon icon={Plus} />
             {strings.documents.create}
           </Button>
         ) : null}
@@ -130,7 +131,7 @@ function DocumentRow({ doc, projectKey }: { doc: DocumentSummary; projectKey: st
       params={{ projectKey, documentId: doc.id }}
       className="flex tap-target min-h-control items-center gap-3 px-3 py-2 transition-fast hover:bg-muted"
     >
-      <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <Icon icon={FileText} className="text-muted-foreground" />
       <span className="min-w-0 flex-1 truncate text-base font-medium">{doc.title}</span>
       <time
         dateTime={doc.updatedAt}

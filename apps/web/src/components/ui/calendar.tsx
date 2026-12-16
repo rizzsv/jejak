@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 import { DayPicker } from "react-day-picker";
 import { id } from "react-day-picker/locale";
 import { cn } from "@/lib/cn";
+import { Icon } from "./icon";
 
 const navButton =
   "inline-flex size-control cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-fast hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50";
@@ -45,11 +46,7 @@ export function Calendar({ className, classNames, ...props }: ComponentProps<typ
       }}
       components={{
         Chevron: ({ orientation }) =>
-          orientation === "left" ? (
-            <ChevronLeft className="size-4" aria-hidden="true" />
-          ) : (
-            <ChevronRight className="size-4" aria-hidden="true" />
-          ),
+          orientation === "left" ? <Icon icon={ChevronLeft} /> : <Icon icon={ChevronRight} />,
       }}
       {...props}
     />

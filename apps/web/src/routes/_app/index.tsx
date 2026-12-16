@@ -12,6 +12,7 @@ import { ColorDot, Skeleton } from "@/components/ui/misc";
 import { formatFullDate, formatRelativeDate, isStale } from "@/lib/format-date";
 import { projectPagesQuery } from "@/lib/queries";
 import { strings } from "@/strings";
+import { Icon } from "@/components/ui/icon";
 
 /*
  * Dashboard (RIZ-95): every active project in one dense list, most recent progress commit first,
@@ -55,7 +56,7 @@ function Dashboard() {
       count={strings.dashboard.count(projects.length, hasNextPage)}
       action={
         <Button size="sm" className="ml-auto" onClick={openCreate}>
-          <Plus aria-hidden="true" />
+          <Icon icon={Plus} />
           {strings.dashboard.create}
         </Button>
       }

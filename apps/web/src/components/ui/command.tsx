@@ -2,6 +2,7 @@ import { Command as CommandPrimitive } from "cmdk";
 import { Search } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
+import { Icon } from "./icon";
 
 export function Command({ className, ...props }: ComponentProps<typeof CommandPrimitive>) {
   return (
@@ -18,7 +19,7 @@ export function CommandInput({
 }: ComponentProps<typeof CommandPrimitive.Input>) {
   return (
     <div className="flex items-center gap-2 border-b border-border px-3">
-      <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <Icon icon={Search} className="text-muted-foreground" />
       <CommandPrimitive.Input
         className={cn(
           "h-header w-full bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground",

@@ -18,6 +18,7 @@ import { cn } from "@/lib/cn";
 import { applyBlock, filterBlocks, slashQueryAt } from "@/lib/slash-blocks";
 import type { SlashBlock, SlashBlockId } from "@/lib/slash-blocks";
 import { strings } from "@/strings";
+import { Icon } from "@/components/ui/icon";
 
 const icons: Record<SlashBlockId, LucideIcon> = {
   h1: Heading1,
@@ -149,7 +150,7 @@ export function MarkdownEditor({
           style={{ top: slash.top + 4, left: Math.max(0, slash.left) }}
         >
           {blocks.map((block, index) => {
-            const Icon = icons[block.id];
+            const glyph = icons[block.id];
             return (
               <li
                 key={block.id}
@@ -166,7 +167,7 @@ export function MarkdownEditor({
                   setActive(index);
                 }}
               >
-                <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+                <Icon icon={glyph} className="text-muted-foreground" />
                 {label(block.id)}
               </li>
             );

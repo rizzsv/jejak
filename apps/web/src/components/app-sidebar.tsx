@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { Avatar, ColorDot, Kbd, Skeleton, Tooltip } from "./ui/misc";
+import { Icon } from "@/components/ui/icon";
 
 const isApple = /Mac|iPhone|iPad/.test(navigator.userAgent);
 const shortcutLabel = isApple ? "⌘K" : "Ctrl K";
@@ -55,7 +56,7 @@ export function AppSidebar({
               aria-label={collapsed ? strings.nav.expandSidebar : strings.nav.collapseSidebar}
               aria-keyshortcuts="["
             >
-              <PanelLeft aria-hidden="true" />
+              <Icon icon={PanelLeft} />
             </Button>
           </Tooltip>
         ) : null}
@@ -69,7 +70,7 @@ export function AppSidebar({
         aria-label={strings.nav.searchLabel}
         aria-keyshortcuts="Control+K Meta+K"
       >
-        <Search aria-hidden="true" />
+        <Icon icon={Search} />
         {collapsed ? null : (
           <>
             <span className="truncate">{strings.nav.search}</span>
@@ -107,7 +108,7 @@ function AllProjectsLink({
       aria-label={collapsed ? strings.nav.allProjects : undefined}
       className={cn(navLinkClass, collapsed && "justify-center")}
     >
-      <LayoutList className="size-4" aria-hidden="true" />
+      <Icon icon={LayoutList} />
       {collapsed ? null : <span className="truncate">{strings.nav.allProjects}</span>}
     </Link>
   );
@@ -227,10 +228,10 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
           }}
         >
           {THEMES.map((item) => {
-            const Icon = THEME_ICONS[item];
+            const glyph = THEME_ICONS[item];
             return (
               <DropdownMenuRadioItem key={item} value={item}>
-                <Icon aria-hidden="true" />
+                <Icon icon={glyph} />
                 {strings.theme[item]}
               </DropdownMenuRadioItem>
             );
@@ -244,7 +245,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
             void signOut();
           }}
         >
-          <LogOut aria-hidden="true" />
+          <Icon icon={LogOut} />
           {signingOut ? strings.user.signingOut : strings.user.signOut}
         </DropdownMenuItem>
         {health.data ? (

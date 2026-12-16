@@ -8,6 +8,7 @@ import { readStored, writeStored } from "@/lib/storage";
 import { strings } from "@/strings";
 import { Alert } from "./ui/alert";
 import { Button } from "./ui/button";
+import { Icon } from "@/components/ui/icon";
 
 const dismissKey = (projectKey: string) => `jejak-resume-dismissed:${projectKey}`;
 
@@ -70,7 +71,7 @@ export function ResumeBanner({ projectKey }: { projectKey: string }) {
           setDismissed(commit.id);
         }}
       >
-        <X aria-hidden="true" />
+        <Icon icon={X} />
       </Button>
     </Alert>
   );

@@ -3,6 +3,7 @@ import { CalendarDays, OctagonAlert, SignalHigh, SignalLow, SignalMedium } from 
 import { cn } from "@/lib/cn";
 import { strings } from "@/strings";
 import { ColorDot } from "../ui/misc";
+import { Icon } from "@/components/ui/icon";
 
 const priorityIcons = {
   low: SignalLow,
@@ -20,15 +21,12 @@ export function PriorityIcon({
   className?: string;
 }) {
   if (priority === "none") return null;
-  const Icon = priorityIcons[priority];
+  const glyph = priorityIcons[priority];
   return (
     <span className={cn("inline-flex items-center", className)} title={strings.priority[priority]}>
       <Icon
-        className={cn(
-          "size-4",
-          priority === "urgent" ? "text-destructive" : "text-muted-foreground",
-        )}
-        aria-hidden="true"
+        icon={glyph}
+        className={priority === "urgent" ? "text-destructive" : "text-muted-foreground"}
       />
       <span className="sr-only">
         {strings.priority.label} {strings.priority[priority]}
@@ -69,7 +67,7 @@ export function DueDate({ date }: { date: string }) {
         overdue ? "text-destructive" : "text-muted-foreground",
       )}
     >
-      <CalendarDays className="size-3" aria-hidden="true" />
+      <Icon icon={CalendarDays} className="size-3" />
       <time dateTime={date}>{strings.board.dueDate(formatDueDate(date))}</time>
       {overdue ? <span className="sr-only">, {strings.board.overdue}</span> : null}
     </span>

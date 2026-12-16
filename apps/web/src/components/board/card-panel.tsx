@@ -32,6 +32,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { SidePanelContent } from "../ui/sheet";
 import { Textarea } from "../ui/textarea";
 import { LabelChip } from "./card-meta";
+import { Icon } from "@/components/ui/icon";
 
 /**
  * Card detail (RIZ-105): a side panel on wide screens, full screen on phones. The URL holds the
@@ -80,7 +81,7 @@ export function CardPanel({
               className="ml-auto"
               aria-label={strings.common.close}
             >
-              <X aria-hidden="true" />
+              <Icon icon={X} />
             </Button>
           </DialogClose>
         </header>
@@ -299,7 +300,7 @@ function CardEditor({
                   save({ dueDate: null });
                 }}
               >
-                <X aria-hidden="true" />
+                <Icon icon={X} />
               </Button>
             ) : null}
           </div>
@@ -343,7 +344,7 @@ function CardEditor({
               setConfirm("archive");
             }}
           >
-            <Archive aria-hidden="true" />
+            <Icon icon={Archive} />
             {strings.card.archive}
           </Button>
           <Button
@@ -353,7 +354,7 @@ function CardEditor({
               setConfirm("delete");
             }}
           >
-            <Trash2 aria-hidden="true" />
+            <Icon icon={Trash2} />
             {strings.common.delete}
           </Button>
         </div>
@@ -518,7 +519,7 @@ function LabelsField({
     <Popover>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="sm">
-          <Tag aria-hidden="true" />
+          <Icon icon={Tag} />
           {strings.card.editLabels}
         </Button>
       </PopoverTrigger>
@@ -597,7 +598,7 @@ function LabelsField({
             </p>
           ) : null}
           <Button type="submit" size="sm" variant="secondary" loading={create.isPending}>
-            <Plus aria-hidden="true" />
+            <Icon icon={Plus} />
             {strings.card.addLabel}
           </Button>
         </form>
@@ -786,7 +787,7 @@ function ChecklistField({
                     remove.mutate(item.id);
                   }}
                 >
-                  <X aria-hidden="true" />
+                  <Icon icon={X} />
                 </Button>
               )}
             </li>
@@ -842,7 +843,7 @@ function DocumentsField({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="sm">
-          <Link2 aria-hidden="true" />
+          <Icon icon={Link2} />
           {strings.card.linkDocument}
         </Button>
       </PopoverTrigger>
@@ -895,7 +896,7 @@ function DocumentsField({
                 params={{ projectKey, documentId: doc.id }}
                 className="flex min-h-control-sm min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-base hover:bg-muted"
               >
-                <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <Icon icon={FileText} className="text-muted-foreground" />
                 <span className="w-8 shrink-0 font-mono text-xs text-muted-foreground">
                   {strings.documents.types[doc.type]}
                 </span>
@@ -910,7 +911,7 @@ function DocumentsField({
                     onChange([...linked].filter((id) => id !== doc.id));
                   }}
                 >
-                  <X aria-hidden="true" />
+                  <Icon icon={X} />
                 </Button>
               )}
             </li>

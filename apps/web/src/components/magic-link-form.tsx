@@ -7,6 +7,7 @@ import { strings } from "@/strings";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
+import { Icon } from "@/components/ui/icon";
 
 export const RESEND_COOLDOWN_SECONDS = 30;
 const emailSchema = z.email();
@@ -71,7 +72,7 @@ export function MagicLinkForm({ onSend }: { onSend: (email: string) => Promise<A
           tabIndex={-1}
           className="flex items-center gap-2 text-lg font-semibold outline-none"
         >
-          <Mail className="size-4 text-primary" aria-hidden="true" />
+          <Icon icon={Mail} className="text-primary" />
           {strings.login.sentTitle}
         </h2>
         <p className="text-base text-muted-foreground">{strings.login.sentBody(state.email)}</p>

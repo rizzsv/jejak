@@ -66,6 +66,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/cn";
 import { useTheme } from "@/theme";
+import { Icon } from "@/components/ui/icon";
 
 const COLOR_TOKENS = [
   ["background", "bg-background"],
@@ -166,7 +167,7 @@ export function DesignPage() {
               setTheme("light");
             }}
           >
-            <Sun aria-hidden="true" />
+            <Icon icon={Sun} />
             Light
           </Button>
           <Button
@@ -177,7 +178,7 @@ export function DesignPage() {
               setTheme("dark");
             }}
           >
-            <Moon aria-hidden="true" />
+            <Icon icon={Moon} />
             Dark
           </Button>
         </div>
@@ -271,7 +272,7 @@ export function DesignPage() {
           <Button size="sm">Small</Button>
           <Tooltip content="Tambah card" side="top">
             <Button size="icon" variant="ghost" aria-label="Tambah card">
-              <Plus aria-hidden="true" />
+              <Icon icon={Plus} />
             </Button>
           </Tooltip>
         </div>
@@ -490,7 +491,7 @@ export function DesignPage() {
               body="Belum ada card di kolom ini."
               action={
                 <Button size="sm">
-                  <Plus aria-hidden="true" />
+                  <Icon icon={Plus} />
                   Tambah card
                 </Button>
               }

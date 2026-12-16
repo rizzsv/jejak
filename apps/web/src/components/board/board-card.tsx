@@ -6,6 +6,7 @@ import type { KeyboardEvent } from "react";
 import { cn } from "@/lib/cn";
 import { strings } from "@/strings";
 import { DueDate, LabelChip, PriorityIcon } from "./card-meta";
+import { Icon } from "@/components/ui/icon";
 
 interface CardViewProps {
   card: CardSummary;
@@ -42,7 +43,7 @@ export function CardFace({ card, projectKey, labels }: CardViewProps) {
                 className="inline-flex items-center gap-1 text-xs text-muted-foreground"
                 title={strings.board.checklist(card.checklist.done, card.checklist.total)}
               >
-                <ListChecks className="size-3" aria-hidden="true" />
+                <Icon icon={ListChecks} className="size-3" />
                 <span aria-hidden="true">
                   {card.checklist.done}/{card.checklist.total}
                 </span>
@@ -53,7 +54,7 @@ export function CardFace({ card, projectKey, labels }: CardViewProps) {
             ) : null}
             {card.documentCount > 0 ? (
               <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                <FileText className="size-3" aria-hidden="true" />
+                <Icon icon={FileText} className="size-3" />
                 <span aria-hidden="true">{card.documentCount}</span>
                 <span className="sr-only">{strings.board.documents(card.documentCount)}</span>
               </span>

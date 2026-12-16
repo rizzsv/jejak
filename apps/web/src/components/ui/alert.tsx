@@ -3,6 +3,7 @@ import type { VariantProps } from "class-variance-authority";
 import { Info, OctagonAlert, TriangleAlert } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
+import { Icon } from "./icon";
 
 const alertVariants = cva("flex gap-3 rounded-lg border p-3 text-base", {
   variants: {
@@ -25,10 +26,10 @@ export function Alert({
   children,
   ...props
 }: ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
-  const Icon = icons[variant ?? "info"];
+  const glyph = icons[variant ?? "info"];
   return (
     <div className={cn(alertVariants({ variant }), className)} {...props}>
-      <Icon className="mt-px size-4 shrink-0" aria-hidden="true" />
+      <Icon icon={glyph} className="mt-px" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">{children}</div>
     </div>
   );

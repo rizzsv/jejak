@@ -10,6 +10,7 @@ import { sessionQuery } from "@/lib/queries";
 import { isTypingTarget } from "@/lib/typing-target";
 import { usePersistedBoolean } from "@/lib/use-persisted-boolean";
 import { strings } from "@/strings";
+import { Icon } from "@/components/ui/icon";
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ context, location }) => {
@@ -92,7 +93,7 @@ function AppLayout() {
               setDrawerOpen(true);
             }}
           >
-            <Menu aria-hidden="true" />
+            <Icon icon={Menu} />
           </Button>
           <span className="text-lg font-semibold">{strings.app.name}</span>
         </div>

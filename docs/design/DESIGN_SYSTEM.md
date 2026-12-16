@@ -91,7 +91,8 @@ No other radius or shadow exists. No glow, no colored shadow, no blur (lint-enfo
 ## Iconography
 
 - Lucide only (`lucide-react`), enforced by `no-restricted-imports`.
-- 16px (`size-4`) in UI; stroke width is Lucide's default everywhere.
+- 16px (`size-4`) in UI and a 2px stroke everywhere, set once by `<Icon>` (`ui/icon.tsx`); render
+  Lucide icons only through it.
 - Icons next to text are decorative (`aria-hidden="true"`); icon-only buttons need `aria-label`
   and, on desktop, a tooltip.
 - No emoji as icons. No brand logos (Lucide 1.x has none; the GitHub button is text-only).

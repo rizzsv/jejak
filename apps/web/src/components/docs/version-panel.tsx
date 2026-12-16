@@ -15,6 +15,7 @@ import { Button } from "../ui/button";
 import { Dialog, DialogClose, DialogDescription, DialogTitle } from "../ui/dialog";
 import { Skeleton } from "../ui/misc";
 import { SidePanelContent } from "../ui/sheet";
+import { Icon } from "@/components/ui/icon";
 
 /**
  * Version history (RIZ-111): newest first with author and time, the selected version's text,
@@ -77,7 +78,7 @@ export function VersionPanel({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <SidePanelContent className="lg:w-3xl lg:max-w-full">
         <header className="flex h-header shrink-0 items-center gap-2 border-b border-border px-4">
-          <History className="size-4 text-muted-foreground" aria-hidden="true" />
+          <Icon icon={History} className="text-muted-foreground" />
           <DialogTitle className="text-base font-semibold">
             {strings.documents.versions}
           </DialogTitle>
@@ -89,7 +90,7 @@ export function VersionPanel({
               className="ml-auto"
               aria-label={strings.common.close}
             >
-              <X aria-hidden="true" />
+              <Icon icon={X} />
             </Button>
           </DialogClose>
         </header>
@@ -166,7 +167,7 @@ export function VersionPanel({
                         setConfirming(true);
                       }}
                     >
-                      <RotateCcw aria-hidden="true" />
+                      <Icon icon={RotateCcw} />
                       {strings.documents.restore}
                     </Button>
                   </div>

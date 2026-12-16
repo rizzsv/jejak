@@ -27,6 +27,7 @@ import {
   CommandItem,
   CommandList,
 } from "./ui/command";
+import { Icon } from "@/components/ui/icon";
 
 export const PROJECT_TABS = [
   { to: "/p/$projectKey/board", label: strings.tabs.board, icon: Kanban },
@@ -96,7 +97,7 @@ export function CommandMenu({
                   });
                 }}
               >
-                <LayoutList aria-hidden="true" />
+                <Icon icon={LayoutList} />
                 {strings.nav.allProjects}
               </CommandItem>
               {projects.data?.items.map((project) => (
@@ -128,7 +129,7 @@ export function CommandMenu({
                     run(requestCommitDialog);
                   }}
                 >
-                  <GitCommitHorizontal aria-hidden="true" />
+                  <Icon icon={GitCommitHorizontal} />
                   {strings.progress.open}
                   <span className="ml-auto font-mono text-xs text-muted-foreground">
                     {strings.progress.shortcut}
@@ -152,7 +153,7 @@ export function CommandMenu({
             ) : null}
             <CommandGroup heading={strings.command.groupTheme}>
               {THEMES.map((theme) => {
-                const Icon = THEME_ICONS[theme];
+                const glyph = THEME_ICONS[theme];
                 return (
                   <CommandItem
                     key={theme}
@@ -163,7 +164,7 @@ export function CommandMenu({
                       });
                     }}
                   >
-                    <Icon aria-hidden="true" />
+                    <Icon icon={glyph} />
                     {strings.command.themeTo(strings.theme[theme])}
                   </CommandItem>
                 );
