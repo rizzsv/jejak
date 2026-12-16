@@ -33,13 +33,13 @@ checklist, and light and dark screenshots are required for every UI change.
 
 ### What is enforced automatically
 
-| Rule | How                                                                                                                                   |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | ESLint rejects `bg-gradient-*`, `bg-linear-*`, `bg-radial*`, `bg-conic-*`; `tokens.test.ts` fails on `gradient(` in the token file    |
-| 2    | ESLint rejects `backdrop-*`, `blur-*`, `drop-shadow-*`, `text-shadow-*`, `shadow-glow` and colored shadows such as `shadow-primary`   |
-| 6    | Tailwind's default scales are removed (classes outside the tokens emit no CSS) and ESLint rejects arbitrary values such as `p-[13px]` |
-| 8    | ESLint `no-restricted-imports` allows icons only from `lucide-react`                                                                  |
-| —    | `tokens.test.ts` recomputes WCAG AA contrast for every color pair in light and dark                                                   |
+| Rule | How                                                                                                                                                                                                                        |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | ESLint rejects `bg-gradient-*`, `bg-linear-*`, `bg-radial*`, `bg-conic-*`; `tokens.test.ts` fails on `gradient(` in the token file                                                                                         |
+| 2    | ESLint rejects `backdrop-*`, `blur-*`, `drop-shadow-*`, `text-shadow-*`, `shadow-glow` and colored shadows such as `shadow-primary`                                                                                        |
+| 6    | Tailwind's default scales are removed (classes outside the tokens emit no CSS) and ESLint rejects arbitrary values such as `p-[13px]`; palette classes (`bg-red-500`) and raw colors (`#1d4ed8`, `rgb(…)`) are lint errors |
+| 8    | ESLint `no-restricted-imports` allows icons only from `lucide-react`                                                                                                                                                       |
+| —    | `tokens.test.ts` recomputes WCAG AA contrast for every color pair in light and dark                                                                                                                                        |
 
 Rules 3, 4, 5, 7 and 9 are checked by a person in review.
 

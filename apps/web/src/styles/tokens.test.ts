@@ -97,6 +97,51 @@ describe.each([
   });
 });
 
+/** Perceptual distance (ΔE in OKLab, ×100) so status colors stay recognizable as different. */
+function oklab(hex: string): [number, number, number] {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5]
+    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+
+function deltaE(a: string, b: string): number {
+  const [l1, a1, b1] = oklab(a);
+  const [l2, a2, b2] = oklab(b);
+  return Math.hypot(l1 - l2, a1 - a2, b1 - b2) * 100;
+}
+
+const STATUS = ["info", "success", "warning", "destructive"];
+const MIN_STATUS_DISTANCE = 12;
+const statusPairs = STATUS.flatMap((a, i) =>
+  STATUS.slice(i + 1).map((b): [string, string] => [a, b]),
+);
+
+describe.each([
+  ["light", light],
+  ["dark", dark],
+])("%s theme status colors", (_mode, vars) => {
+  it.each(statusPairs)(`%s and %s are at least ΔE ${String(MIN_STATUS_DISTANCE)} apart`, (a, b) => {
+    expect(deltaE(resolve(vars, a), resolve(vars, b))).toBeGreaterThanOrEqual(MIN_STATUS_DISTANCE);
+  });
+});
+
+describe("brand color (approved 2026-12-16, DECISIONS.md #49)", () => {
+  it("is blue #1d4ed8 in light and #60a5fa in dark; change only with the owner's approval", () => {
+    // eslint-disable-next-line no-restricted-syntax -- asserting the approved brand values
+    expect(resolve(light, "primary")).toBe("#1d4ed8");
+    // eslint-disable-next-line no-restricted-syntax -- asserting the approved brand values
+    expect(resolve(dark, "primary")).toBe("#60a5fa");
+  });
+});
+
 describe("token rules", () => {
   it("defines every light token in dark too", () => {
     const darkOnly = block(".dark");

@@ -6,13 +6,13 @@ large illustration (RIZ-80).
 
 ## Where images are allowed in the MVP
 
-| Place                 | What                                    | Status                          |
-| --------------------- | --------------------------------------- | ------------------------------- |
-| Logo and wordmark     | Vector, from tokens (RIZ-81)            | Waits for the accent decision   |
-| Favicon and app icons | Derived from the logo                   | Waits for the logo              |
-| Open Graph image      | Wordmark on a neutral background        | With the landing page (RIZ-141) |
-| User content          | ERD images and images in documents (R2) | MVP M6 (RIZ-118)                |
-| User avatars          | From GitHub, or initials                | Built                           |
+| Place                 | What                                    | Status                              |
+| --------------------- | --------------------------------------- | ----------------------------------- |
+| Logo and wordmark     | Vector, from tokens (RIZ-81)            | Accent decided (blue); not made yet |
+| Favicon and app icons | Derived from the logo                   | Waits for the logo                  |
+| Open Graph image      | Wordmark on a neutral background        | With the landing page (RIZ-141)     |
+| User content          | ERD images and images in documents (R2) | MVP M6 (RIZ-118)                    |
+| User avatars          | From GitHub, or initials                | Built                               |
 
 Everything else, including empty states, onboarding, errors and the login page, uses **no images**:
 a small Lucide icon at most.

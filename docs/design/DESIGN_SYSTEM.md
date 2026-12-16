@@ -19,6 +19,14 @@ This page is the entry point. Details live in one place each:
 
 Implementation: `apps/web/src/styles/app.css` (tokens), `apps/web/src/components/ui` (components).
 
+## Brand color
+
+Jejak's brand color is **blue**: `#1d4ed8` in light mode, `#60a5fa` in dark mode (approved by the
+owner on 2026-12-16; do not change it without approval). It lives only in the `primary` token and
+marks the one main action, focus and the selected item; `info` and the focus ring follow it. Most
+of every screen stays zinc. Values, contrast and the comparison that led to blue:
+[COLOR_TOKENS.md](COLOR_TOKENS.md#brand-color-blue-decided).
+
 ## Principles
 
 1. **Back to work in under two minutes.** The PRD's core metric. Every screen answers "where was I
@@ -31,7 +39,8 @@ Implementation: `apps/web/src/styles/app.css` (tokens), `apps/web/src/components
 6. **Honest states.** Every screen has designed loading, empty and error states, and shows only
    what the backend can really do (no fake buttons for features that do not exist yet).
 7. **Keyboard and touch are equal.** Everything works by keyboard; touch targets are 44px.
-8. **Tokens or nothing.** Values outside the tokens do not exist in the build and fail lint.
+8. **Tokens or nothing.** Values outside the tokens do not exist in the build and fail lint;
+   components use semantic color tokens only (palette classes and raw colors are lint errors).
 
 ## Spacing and layout
 

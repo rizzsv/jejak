@@ -17,9 +17,9 @@
  * light and a dark value; components only use these names, never a raw color. Ratios in comments
  * are WCAG contrast against the surface the pair is used on; tokens.test.ts recomputes them all.
  *
- * Primary (accent) is PROVISIONAL teal until the accent decision is approved (DECISIONS.md #42,
- * docs/design/COLOR_TOKENS.md). Swapping it means changing --primary, --primary-foreground,
- * --accent and --accent-foreground in both blocks; everything else follows.
+ * Primary is Jejak's official brand blue (#1d4ed8 light, #60a5fa dark), approved by the owner on
+ * 2026-12-16 (DECISIONS.md #49, RIZ-51). Do not change it without the owner's approval. info and ring
+ * follow primary automatically.
  */
 :root {
   /* Neutrals (zinc) */
@@ -32,14 +32,14 @@
   --input: #71717a; /* 4.83:1, form control boundaries need 3:1 */
 
   /* Primary: the one accent color. Main action, focus, selected item, info. */
-  --primary: #0f766e; /* 5.47:1 with white text and as text on background */
+  --primary: #1d4ed8; /* blue-700. 6.70:1 with white text and as text on background */
   --primary-foreground: #ffffff;
   /* Secondary: neutral action next to a primary one. */
   --secondary: #f4f4f5;
   --secondary-foreground: #18181b;
   /* Accent (shadcn meaning): tinted background of a selected item, text on it. */
-  --accent: #f0fdfa;
-  --accent-foreground: #115e59; /* 7.27:1 on accent */
+  --accent: #eff6ff; /* blue-50 */
+  --accent-foreground: #1e40af; /* blue-800. 8.01:1 on accent */
 
   /* Status. Always with an icon or text, never color alone. */
   --destructive: #b91c1c; /* 6.47:1 on background */
@@ -47,12 +47,12 @@
   --destructive-subtle: #fef2f2; /* destructive text 5.91:1 on it */
   --success: #15803d; /* 5.02:1 */
   --success-subtle: #f0fdf4; /* success text 4.79:1 on it */
-  --warning: #92400e; /* 7.09:1 */
-  --warning-subtle: #fffbeb; /* warning text 6.84:1 on it */
+  --warning: #a16207; /* yellow-700. 4.92:1; amber-800 was too close to destructive (ΔE 8.9) */
+  --warning-subtle: #fffbeb; /* warning text 4.75:1 on it */
   --info: var(--primary); /* PRD: info uses the accent */
   --info-subtle: var(--accent);
 
-  --ring: var(--primary); /* focus ring, 5.47:1 against background */
+  --ring: var(--primary); /* focus ring, 6.70:1 against background */
   --overlay: rgb(9 9 11 / 0.5);
 
   /* Project and label colors: >= 3:1 on background, surface and muted (non-text graphics). */
@@ -79,12 +79,12 @@
   --border: #27272a;
   --input: #71717a; /* 4.12:1 on background, 3.67:1 on surface */
 
-  --primary: #2dd4bf; /* 10.69:1 on background */
-  --primary-foreground: #042f2e; /* 7.77:1 on primary */
+  --primary: #60a5fa; /* blue-400. 7.83:1 on background */
+  --primary-foreground: #172554; /* blue-950. 5.78:1 on primary */
   --secondary: #27272a;
   --secondary-foreground: #fafafa;
-  --accent: #042f2e;
-  --accent-foreground: #5eead4; /* 9.78:1 on accent */
+  --accent: #172554;
+  --accent-foreground: #93c5fd; /* blue-300. 8.15:1 on accent */
 
   --destructive: #f87171; /* 7.19:1 */
   --destructive-foreground: #09090b;

@@ -41,18 +41,18 @@ Status colors are never the only signal: every status has an icon or words with 
 | `--muted-foreground`       | `#52525b`           | `#a1a1aa`          |
 | `--border`                 | `#e4e4e7`           | `#27272a`          |
 | `--input`                  | `#71717a`           | `#71717a`          |
-| `--primary`                | `#0f766e`           | `#2dd4bf`          |
-| `--primary-foreground`     | `#ffffff`           | `#042f2e`          |
+| `--primary`                | `#1d4ed8`           | `#60a5fa`          |
+| `--primary-foreground`     | `#ffffff`           | `#172554`          |
 | `--secondary`              | `#f4f4f5`           | `#27272a`          |
 | `--secondary-foreground`   | `#18181b`           | `#fafafa`          |
-| `--accent`                 | `#f0fdfa`           | `#042f2e`          |
-| `--accent-foreground`      | `#115e59`           | `#5eead4`          |
+| `--accent`                 | `#eff6ff`           | `#172554`          |
+| `--accent-foreground`      | `#1e40af`           | `#93c5fd`          |
 | `--destructive`            | `#b91c1c`           | `#f87171`          |
 | `--destructive-foreground` | `#ffffff`           | `#09090b`          |
 | `--destructive-subtle`     | `#fef2f2`           | `#450a0a`          |
 | `--success`                | `#15803d`           | `#4ade80`          |
 | `--success-subtle`         | `#f0fdf4`           | `#052e16`          |
-| `--warning`                | `#92400e`           | `#fbbf24`          |
+| `--warning`                | `#a16207`           | `#fbbf24`          |
 | `--warning-subtle`         | `#fffbeb`           | `#451a03`          |
 | `--info`                   | `var(--primary)`    | `var(--primary)`   |
 | `--info-subtle`            | `var(--accent)`     | `var(--accent)`    |
@@ -74,19 +74,19 @@ Text pairs need 4.5:1. Focus rings and control boundaries are non-text UI and ne
 | foreground             | surface            | 4.5:1 | 16.97 | 16.97 |
 | muted-foreground       | background         | 4.5:1 | 7.73  | 7.76  |
 | muted-foreground       | muted              | 4.5:1 | 7.03  | 5.81  |
-| primary-foreground     | primary            | 4.5:1 | 5.47  | 7.77  |
-| primary                | background         | 4.5:1 | 5.47  | 10.69 |
+| primary-foreground     | primary            | 4.5:1 | 6.70  | 5.78  |
+| primary                | background         | 4.5:1 | 6.70  | 7.83  |
 | secondary-foreground   | secondary          | 4.5:1 | 16.12 | 14.27 |
-| accent-foreground      | accent             | 4.5:1 | 7.27  | 9.78  |
+| accent-foreground      | accent             | 4.5:1 | 8.01  | 8.15  |
 | destructive-foreground | destructive        | 4.5:1 | 6.47  | 7.19  |
 | destructive            | background         | 4.5:1 | 6.47  | 7.19  |
 | destructive            | destructive-subtle | 4.5:1 | 5.91  | 5.84  |
 | success                | background         | 4.5:1 | 5.02  | 11.42 |
 | success                | success-subtle     | 4.5:1 | 4.79  | 8.55  |
-| warning                | background         | 4.5:1 | 7.09  | 11.92 |
-| warning                | warning-subtle     | 4.5:1 | 6.84  | 8.97  |
-| info                   | info-subtle        | 4.5:1 | 5.25  | 7.77  |
-| ring                   | background         | 3:1   | 5.47  | 10.69 |
+| warning                | background         | 4.5:1 | 4.92  | 11.92 |
+| warning                | warning-subtle     | 4.5:1 | 4.75  | 8.97  |
+| info                   | info-subtle        | 4.5:1 | 6.16  | 5.78  |
+| ring                   | background         | 3:1   | 6.70  | 7.83  |
 | input                  | background         | 3:1   | 4.83  | 4.12  |
 | input                  | surface            | 3:1   | 4.63  | 3.67  |
 
@@ -119,31 +119,59 @@ a rainbow. Planned mapping (no new tokens needed; built with the board, not now)
 | Medium | `signal-medium` | `muted-foreground` | Sedang     |
 | Low    | `signal-low`    | `muted-foreground` | Rendah     |
 
-## Accent color: decision needed (RIZ-51)
+## Status colors stay distinct
 
-The accent was left blank in the Phase 1 answers, so teal is **provisional** (DECISIONS.md #42).
-Nothing below is locked. Swapping the accent changes four tokens per mode (`primary`,
-`primary-foreground`, `accent`, `accent-foreground`); `info` and `ring` follow automatically.
+Success, warning, destructive and info must never be mistaken for each other. `tokens.test.ts`
+requires at least ΔE 12 (OKLab, ×100) between every pair in both modes:
 
-| Candidate          | Light / dark          | Main action text (L / D) | As text on page (L / D) | Selected item (L / D) | Distance to success / warning / danger (ΔE OKLab, light) |
-| ------------------ | --------------------- | ------------------------ | ----------------------- | --------------------- | -------------------------------------------------------- |
-| Teal (current)     | `#0f766e` / `#2dd4bf` | 5.47 / 7.77              | 5.47 / 10.69            | 7.27 / 9.78           | **8.6** / 20.2 / 27.3                                    |
-| Blue (recommended) | `#1d4ed8` / `#60a5fa` | 6.70 / 5.78              | 6.70 / 7.83             | 8.01 / 8.15           | 30.3 / 32.5 / 35.9                                       |
-| Indigo             | `#4338ca` / `#818cf8` | 7.90 / 5.36              | 7.90 / 6.67             | 8.88 / 8.02           | 32.4 / 30.9 / 33.7                                       |
-| Orange             | `#c2410c` / `#fb923c` | 5.18 / 6.92              | 5.18 / 8.79             | n/a                   | 25.9 / **9.6** / **6.1**                                 |
+| Pair                  | Light | Dark |
+| --------------------- | ----- | ---- |
+| info / success        | 30.3  | 27.0 |
+| info / warning        | 34.0  | 33.0 |
+| info / destructive    | 35.9  | 27.8 |
+| success / warning     | 17.4  | 19.6 |
+| success / destructive | 28.9  | 32.8 |
+| warning / destructive | 13.2  | 21.2 |
 
-All candidates pass AA. The difference is how they sit next to the semantic colors:
+Light-mode warning was `#92400e` (amber-800) until 2026-12-16. That brown-orange was only ΔE 8.9
+from the destructive red. It is now `#a16207` (yellow-700, 4.92:1 on white, 4.75:1 on its subtle
+background). Hue alone is never relied on: every status also has an icon and words.
 
-- **Teal** is only ΔE 8.6 from the success green. Because the PRD makes info use the accent, an
-  info notice and a success notice would look almost the same, and a selected item would read as
-  "done". It is also the color of one of the eight project tags.
-- **Blue** is far from green, amber and red (ΔE ≥ 27), reads as "info" without explanation, and has
-  the best balance of contrast in both modes. Downside: it is common, so the product's identity has
-  to come from type, density and the wordmark rather than the color.
-- **Indigo** works technically, but it is the color most associated with generic AI-made UIs, which
-  the anti AI slop rules try to avoid.
-- **Orange** clashes with warning and danger (ΔE 9.6 / 6.1): a primary button would look like a
-  warning.
+## Brand color: blue (decided)
 
-**Recommendation: blue** (`#1d4ed8` light, `#60a5fa` dark; selected item `#eff6ff`/`#1e40af` light,
-`#172554`/`#93c5fd` dark). It waits for the owner's approval; until then teal stays.
+**Jejak's official brand color is blue: `#1d4ed8` in light mode, `#60a5fa` in dark mode.** The
+owner approved it on 2026-12-16 (RIZ-51, DECISIONS.md #49). Do not change it without the owner's
+approval; `tokens.test.ts` asserts both values, so a change cannot slip through unnoticed.
+
+| Token                | Light                | Dark                 |
+| -------------------- | -------------------- | -------------------- |
+| `primary`            | `#1d4ed8` (blue-700) | `#60a5fa` (blue-400) |
+| `primary-foreground` | `#ffffff`            | `#172554` (blue-950) |
+| `accent`             | `#eff6ff` (blue-50)  | `#172554` (blue-950) |
+| `accent-foreground`  | `#1e40af` (blue-800) | `#93c5fd` (blue-300) |
+| `info`, `ring`       | = `primary`          | = `primary`          |
+
+The one place outside `app.css` that needs a literal value is the magic-link email
+(`apps/api/src/magic-link-email.ts`), because email clients do not support CSS variables. It uses
+`#1d4ed8` too.
+
+### Why blue (the comparison that was approved)
+
+| Candidate          | Light / dark          | Main action text (L / D) | As text on page (L / D) | Selected item (L / D) | ΔE to success / warning / danger (light) |
+| ------------------ | --------------------- | ------------------------ | ----------------------- | --------------------- | ---------------------------------------- |
+| **Blue (chosen)**  | `#1d4ed8` / `#60a5fa` | 6.70 / 5.78              | 6.70 / 7.83             | 8.01 / 8.15           | 30.3 / 34.0 / 35.9                       |
+| Teal (provisional) | `#0f766e` / `#2dd4bf` | 5.47 / 7.77              | 5.47 / 10.69            | 7.27 / 9.78           | **8.6** / 20.2 / 27.3                    |
+| Indigo             | `#4338ca` / `#818cf8` | 7.90 / 5.36              | 7.90 / 6.67             | 8.88 / 8.02           | 32.4 / 30.9 / 33.7                       |
+| Orange             | `#c2410c` / `#fb923c` | 5.18 / 6.92              | 5.18 / 8.79             | n/a                   | 25.9 / **9.6** / **6.1**                 |
+
+Teal was too close to the success green while info uses the accent; indigo is the color most tied
+to generic AI-made interfaces; orange collides with warning and danger. Blue is far from every
+semantic color and reads as "info" without explanation. Its identity comes from type, density and
+the wordmark, not from an unusual hue.
+
+## Enforcement
+
+- `tokens.test.ts`: WCAG contrast for every pair, ΔE between status colors, brand values, no
+  gradients, every token defined in both modes.
+- ESLint: Tailwind palette classes (`bg-red-500`, `text-white`) and raw color strings (`#1d4ed8`,
+  `rgb(…)`, `oklch(…)`) are errors in `apps/web`; use the semantic tokens.

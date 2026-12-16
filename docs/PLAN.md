@@ -165,6 +165,9 @@ Defined once in `tokens.css` (`:root` and `.dark`) and mapped through Tailwind `
 
 **Color (accent: teal, provisional because the color in your answer was left blank)**
 
+> Superseded: the final tokens (brand blue, renamed semantic tokens) are in
+> `docs/design/COLOR_TOKENS.md`. This table is the Phase 1 plan as written.
+
 | Token                                | Light                               | Dark                        | Contrast (measured)                     |
 | ------------------------------------ | ----------------------------------- | --------------------------- | --------------------------------------- |
 | background / surface / muted-surface | #ffffff / #fafafa / #f4f4f5         | #09090b / #18181b / #27272a |                                         |
