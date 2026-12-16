@@ -1,6 +1,6 @@
 import * as schema from "@vaaleant/db";
 import { env } from "cloudflare:workers";
-import { like } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { AUTH_RATE_LIMIT, MAGIC_LINK_EMAIL_LIMIT } from "../src/auth";
 import { createTestApp, db, unique, uniqueIp } from "./helpers";
@@ -114,5 +114,75 @@ describe("API errors", () => {
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(response.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
     expect(response.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
+  });
+});
+
+describe("sessions end when they should (RIZ-84)", () => {
+  it("sign-out invalidates the session on the server, not only the cookie", async () => {
+    const { cookie } = await signIn(`${unique("signout")}@example.com`);
+    const before = await request("/api/v1/projects", { headers: { Cookie: cookie } });
+    expect(before.status).toBe(200);
+
+    const out = await request("/api/auth/sign-out", {
+      method: "POST",
+      headers: { Cookie: cookie },
+    });
+    expect(out.status).toBe(200);
+
+    // A copy of the old cookie (stolen or cached) no longer works.
+    const after = await request("/api/v1/projects", { headers: { Cookie: cookie } });
+    expect(after.status).toBe(401);
+  });
+
+  it("refuses an expired session", async () => {
+    const { cookie, userId } = await signIn(`${unique("expired")}@example.com`);
+    await db
+      .update(schema.session)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(schema.session.userId, userId));
+    const response = await request("/api/v1/projects", { headers: { Cookie: cookie } });
+    expect(response.status).toBe(401);
+  });
+});
+
+describe("magic link safety (RIZ-86)", () => {
+  it("refuses an expired link and sets no session", async () => {
+    const email = `${unique("late")}@example.com`;
+    await requestMagicLink(email);
+    await db
+      .update(schema.verification)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(like(schema.verification.value, `%${email}%`));
+    const link = new URL(outbox.findLast((item) => item.to === email)?.url ?? "");
+    const response = await request(link.pathname + link.search, { redirect: "manual" });
+    expect(response.status).toBe(302);
+    expect(response.headers.getSetCookie().some((c) => c.includes("session_token="))).toBe(false);
+    expect(response.headers.get("Location")).toMatch(/error=/);
+  });
+
+  it.each([
+    ["callbackURL", "https://evil.example/steal"],
+    ["errorCallbackURL", "https://evil.example/steal"],
+    ["callbackURL", "//evil.example/steal"],
+  ])("refuses %s pointing to another origin (%s): no open redirect", async (field, url) => {
+    const email = `${unique("redirect")}@example.com`;
+    const response = await request("/api/auth/sign-in/magic-link", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, callbackURL: "/", [field]: url }),
+    });
+    expect(response.status).toBe(403);
+    expect(outbox.some((item) => item.to === email)).toBe(false);
+  });
+
+  it("does not put the link or token in the API response", async () => {
+    const email = `${unique("noleak")}@example.com`;
+    const response = await requestMagicLink(email);
+    const text = await response.text();
+    const token = new URL(outbox.findLast((item) => item.to === email)?.url ?? "").searchParams.get(
+      "token",
+    );
+    expect(token).toBeTruthy();
+    expect(text).not.toContain(token ?? "missing");
   });
 });
