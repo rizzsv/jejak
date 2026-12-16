@@ -1,0 +1,9 @@
+{
+  "extends": "@vaaleant/config/tsconfig.base.json",
+  "compilerOptions": {
+    // Re-exported row types pull in @vaaleant/db, whose id generator uses the Web Crypto global
+    // (available in browsers and Workers). DOM is the lib that declares it.
+    "lib": ["ES2023", "DOM"]
+  },
+  "include": ["src"]
+}
