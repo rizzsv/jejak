@@ -28,6 +28,23 @@ packages/shared Zod schemas and types shared by API and web
 packages/config Shared tsconfig and ESLint config
 ```
 
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Browser<br/>React SPA] -->|"GET /, /p/*, assets"| SA[Worker<br/>Static Assets<br/>apps/web/dist]
+  B -->|"/api/v1/*"| API[Worker<br/>Hono API]
+  B -->|"/api/auth/*"| AUTH[Worker<br/>Better Auth]
+  API --> D1[(D1<br/>SQLite)]
+  AUTH --> D1
+  API --> R2[(R2<br/>files)]
+  AUTH -.->|magic link| RS[Resend]
+  AUTH -.->|OAuth| GH[GitHub]
+```
+
+One Worker, one origin: static assets are served first, `/api/*` runs the Worker code. In
+development Vite (:5173) proxies `/api` to `wrangler dev` (:8787). Why: `docs/adr`.
+
 ## Requirements
 
 - Node.js 22 (see `.nvmrc`; `engines` allows `>=22.20 <23`)
@@ -78,6 +95,7 @@ everywhere.
 | `pnpm typecheck`               | `tsc --noEmit` in every package                                        |
 | `pnpm lint`                    | ESLint (type-aware) in every package                                   |
 | `pnpm test`                    | Vitest in every package (API tests run inside workerd with real D1)    |
+| `pnpm e2e`                     | Playwright end-to-end tests (see Tests)                                |
 | `pnpm format` / `format:check` | Prettier                                                               |
 | `pnpm db:generate`             | Generate a new SQL migration from the Drizzle schema                   |
 | `pnpm db:migrate:local`        | Apply migrations to the local D1                                       |
@@ -95,6 +113,23 @@ runs ESLint and Prettier on staged files.
   validation errors, config validation, security headers, cascades, CHECK constraints and index use.
 - `packages/shared`, `packages/db`: unit tests for schemas and id generation.
 - `apps/web`: unit tests for the magic-link form, safe redirect paths and date formatting.
+- `apps/web/e2e`: Playwright against the real local stack (`wrangler dev` + Vite), desktop
+  Chromium and mobile WebKit (iPhone 13). Covers the guarded-route redirect, magic-link sign-in
+  back to the requested page, single-use links and the not-found project page. Global setup
+  migrates and seeds the local D1 for two test users and clears the auth rate-limit tables; the
+  test reads the magic-link token from the local D1 instead of email.
+
+  ```sh
+  pnpm -C apps/web exec playwright install chromium webkit   # once
+  pnpm build                                                 # once: the Worker serves apps/web/dist
+  pnpm e2e
+  ```
+
+  Locally it reuses servers already running on :8787 and :5173. **It resets the seeded demo data
+  of the e2e users only** (`e2e-*@jejak.test`).
+
+CI (`.github/workflows/ci.yml`) runs format check, typecheck, lint, test and build on every pull
+request and push to `main`, and Playwright as a separate job.
 
 ## Configuration
 
