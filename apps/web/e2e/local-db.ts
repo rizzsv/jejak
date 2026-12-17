@@ -12,11 +12,19 @@ export const E2E_USERS = {
   "mobile-webkit": "e2e-mobile@jejak.test",
 } as const;
 
-export function e2eEmail(projectName: string): string {
+/**
+ * The e2e user for a Playwright project. Spec files that run in parallel pass their own `scope`
+ * (plus-addressed, e.g. e2e-desktop+design@jejak.test) so they never read each other's links.
+ * The unscoped users and the SEEDED_SCOPES below get the demo projects; other scopes have none.
+ */
+export function e2eEmail(projectName: string, scope?: string): string {
   const email = (E2E_USERS as Record<string, string | undefined>)[projectName];
   if (!email) throw new Error(`No e2e user for Playwright project "${projectName}".`);
-  return email;
+  return scope ? email.replace("@", `+${scope}@`) : email;
 }
+
+/** Scoped users that also get the demo projects, for specs that read them in parallel. */
+export const SEEDED_SCOPES = ["dashboard"] as const;
 
 /** Runs a pnpm script; `shell` is needed on Windows where pnpm is a .cmd shim. */
 export function pnpm(args: string[], cwd: string = repoRoot): string {

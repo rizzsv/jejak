@@ -14,6 +14,8 @@ export const auth = createAuth({
     BETTER_AUTH_URL: "http://localhost:5173",
     GITHUB_CLIENT_ID: undefined,
     GITHUB_CLIENT_SECRET: undefined,
+    GOOGLE_CLIENT_ID: undefined,
+    GOOGLE_CLIENT_SECRET: undefined,
     RESEND_API_KEY: undefined,
     MAIL_FROM: "schema@localhost.invalid",
     BUILD_VERSION: "schema",
@@ -24,4 +26,5 @@ export const auth = createAuth({
   },
   consumeMagicLinkQuota: () =>
     Promise.reject(new Error("The schema generator never handles sign-in requests")),
+  deleteUserData: () => Promise.reject(new Error("The schema generator never deletes users")),
 });

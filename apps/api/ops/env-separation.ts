@@ -8,9 +8,19 @@ export interface ResolvedEnv {
   name: string | undefined;
   d1: string[];
   r2: string[];
+  /** Names of the plain-text vars set in wrangler.jsonc (values are not needed). */
+  vars: string[];
   /** Bindings of Worker Previews (the `previews` block), when the environment has one. */
-  previews?: { d1: string[]; r2: string[] } | undefined;
+  previews?: { d1: string[]; r2: string[]; vars: string[] } | undefined;
 }
+
+/**
+ * Set per deploy with `--var`, never in wrangler.jsonc for preview: every pull request Preview has
+ * its own host, so one value in the file would point every Preview's auth at the wrong origin.
+ * Wrangler warns that the top-level (local) value is missing from `env.preview.vars`; that warning
+ * is expected. Without the var the Worker fails closed (config validation, src/config.ts).
+ */
+export const PER_DEPLOY_VARS = ["BETTER_AUTH_URL"] as const;
 
 export interface ResolvedConfig {
   local: ResolvedEnv;
@@ -54,6 +64,11 @@ export function separationProblems(config: ResolvedConfig): string[] {
     }
     if (preview.previews.r2.join() !== preview.r2.join()) {
       problems.push("preview previews: R2 must be the preview bucket");
+    }
+  }
+  for (const name of PER_DEPLOY_VARS) {
+    if (preview.vars.includes(name) || preview.previews?.vars.includes(name)) {
+      problems.push(`preview: ${name} must come from --var on each deploy, not wrangler.jsonc`);
     }
   }
   if (production.previews !== undefined) {

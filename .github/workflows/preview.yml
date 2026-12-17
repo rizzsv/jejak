@@ -67,9 +67,10 @@ jobs:
         id: preflight
         run: pnpm -C apps/api preview:check "$PR_NUMBER"
 
-      # The Worker serves apps/web/dist as its static assets (same build as deploy:preview).
+      # The Worker serves apps/web/dist as its static assets. Preview mode keeps the /design
+      # style guide (DECISIONS #53); same build as deploy:preview.
       - name: Build web app
-        run: pnpm -C apps/web build
+        run: pnpm -C apps/web run build:preview
 
       # Every pull request Preview shares the preview D1 (never production). Forward-only.
       - name: Apply migrations to the preview database

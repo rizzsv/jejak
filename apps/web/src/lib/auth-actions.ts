@@ -30,18 +30,38 @@ export async function sendMagicLink(email: string, next: string | null): Promise
   }
 }
 
-export async function signInWithGitHub(next: string | null): Promise<ActionResult> {
+export const OAUTH_PROVIDERS = ["github", "google"] as const;
+export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number];
+
+export const PROVIDER_NAMES: Record<OAuthProvider, string> = { github: "GitHub", google: "Google" };
+
+export async function signInWithProvider(
+  provider: OAuthProvider,
+  next: string | null,
+): Promise<ActionResult> {
+  const name = PROVIDER_NAMES[provider];
   try {
     const { error } = await authClient.signIn.social({
-      provider: "github",
+      provider,
       callbackURL: next ?? "/",
-      errorCallbackURL: "/login?via=github",
+      // Better Auth appends &error=<code> when the user cancels or the sign-in is refused.
+      errorCallbackURL: `/login?via=${provider}`,
     });
-    if (!error) return { ok: true }; // the client is already redirecting to GitHub
-    if (error.status === 404) return { ok: false, message: strings.login.githubUnavailable };
+    if (!error) return { ok: true }; // the client is already redirecting to the provider
+    if (error.status === 404)
+      return { ok: false, message: strings.login.providerUnavailable(name) };
     if (error.status === 429) return { ok: false, message: strings.login.rateLimited(null) };
-    return { ok: false, message: strings.login.oauthFailed };
+    return { ok: false, message: strings.login.oauthFailed(name) };
   } catch {
-    return { ok: false, message: strings.login.oauthFailed };
+    return { ok: false, message: strings.login.oauthFailed(name) };
   }
+}
+
+/** Copy for the ?error= that comes back from a provider or a magic link. */
+export function callbackErrorMessage(error: string, via: OAuthProvider | undefined): string {
+  if (via === undefined) return strings.login.linkInvalid;
+  const name = PROVIDER_NAMES[via];
+  if (error === "access_denied") return strings.login.oauthCancelled(name);
+  if (error === "account_not_linked") return strings.login.accountNotLinked(name);
+  return strings.login.oauthFailed(name);
 }

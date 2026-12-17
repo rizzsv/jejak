@@ -108,3 +108,32 @@ export const checklistItem = sqliteTable(
   },
   (t) => [index("checklist_item_card_position_idx").on(t.cardId, t.position)],
 );
+
+/** What a card activity row records (RIZ-109). */
+export const CARD_ACTIVITY_TYPES = ["created", "moved", "priority", "due", "archived"] as const;
+
+/**
+ * Card history (RIZ-109), written in the same batch as the change it describes. `fromValue` and
+ * `toValue` keep the values as they were at that moment (a column name, a priority, a YYYY-MM-DD
+ * date), so a later rename or a deleted column does not rewrite the past.
+ */
+export const cardActivity = sqliteTable(
+  "card_activity",
+  {
+    id: idColumn(),
+    cardId: text("card_id")
+      .notNull()
+      .references(() => card.id, { onDelete: "cascade" }),
+    type: text("type", { enum: CARD_ACTIVITY_TYPES }).notNull(),
+    fromValue: text("from_value"),
+    toValue: text("to_value"),
+    createdAt: createdAtColumn(),
+  },
+  (t) => [
+    index("card_activity_card_created_idx").on(t.cardId, t.createdAt),
+    check(
+      "card_activity_type_values",
+      sql`${t.type} IN ('created', 'moved', 'priority', 'due', 'archived')`,
+    ),
+  ],
+);

@@ -4,16 +4,17 @@ import { LoaderCircle } from "lucide-react";
 import { Slot } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
+import { Icon } from "./icon";
 
 export const buttonVariants = cva(
   "inline-flex tap-target shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md text-base font-medium whitespace-nowrap transition-fast select-none disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        primary: "bg-accent text-accent-foreground hover:opacity-90",
+        primary: "bg-primary text-primary-foreground hover:opacity-90",
         secondary: "border border-input bg-background text-foreground hover:bg-muted",
         ghost: "text-foreground hover:bg-muted",
-        danger: "bg-danger text-background hover:opacity-90",
+        destructive: "bg-destructive text-destructive-foreground hover:opacity-90",
       },
       size: {
         sm: "h-control-sm px-3",
@@ -56,7 +57,7 @@ export function Button({
       aria-busy={loading || undefined}
       {...props}
     >
-      {loading ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}
+      {loading ? <Icon icon={LoaderCircle} className="animate-spin" /> : null}
       {children}
     </button>
   );

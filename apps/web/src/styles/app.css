@@ -12,22 +12,61 @@
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant coarse (@media (pointer: coarse));
 
-:root {
+/*
+ * Semantic tokens follow the shadcn/ui theme structure (PRD "Warna", RIZ-73). Every color has a
+ * light and a dark value; components only use these names, never a raw color. Ratios in comments
+ * are WCAG contrast against the surface the pair is used on; tokens.test.ts recomputes them all.
+ *
+ * Primary is Jejak's official brand blue (#1d4ed8 light, #60a5fa dark), approved by the owner on
+ * 2026-12-16 (DECISIONS.md #49, RIZ-51). Do not change it without the owner's approval. info and ring
+ * follow primary automatically. `.light` lets a subtree show light values inside dark mode (the
+ * /design style guide).
+ */
+:root,
+.light {
+  /* Neutrals (zinc) */
   --background: #ffffff;
   --foreground: #18181b; /* 17.72:1 on background */
-  --surface: #fafafa;
-  --muted: #f4f4f5;
-  --muted-foreground: #52525b; /* 7.73:1 on background */
+  --surface: #fafafa; /* sidebar, drawer, cards (floating layers use background + shadow) */
+  --muted: #f4f4f5; /* hover rows, skeletons, quiet fills */
+  --muted-foreground: #52525b; /* 7.73:1 on background, 7.03:1 on muted */
   --border: #e4e4e7; /* decorative dividers only */
   --input: #71717a; /* 4.83:1, form control boundaries need 3:1 */
-  --accent: #0f766e; /* 5.47:1 with white text */
-  --accent-foreground: #ffffff;
-  --accent-subtle: #f0fdfa;
-  --ring: #0f766e;
-  --danger: #b91c1c; /* 6.47:1 */
+
+  /* Primary: the one accent color. Main action, focus, selected item, info. */
+  --primary: #1d4ed8; /* blue-700. 6.70:1 with white text and as text on background */
+  --primary-foreground: #ffffff;
+  /* Secondary: neutral action next to a primary one. */
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  /* Accent (shadcn meaning): tinted background of a selected item, text on it. */
+  --accent: #eff6ff; /* blue-50 */
+  --accent-foreground: #1e40af; /* blue-800. 8.01:1 on accent */
+
+  /* Status. Always with an icon or text, never color alone. */
+  --destructive: #b91c1c; /* 6.47:1 on background */
+  --destructive-foreground: #ffffff;
+  --destructive-subtle: #fef2f2; /* destructive text 5.91:1 on it */
   --success: #15803d; /* 5.02:1 */
-  --warning: #92400e; /* 7.09:1 */
+  --success-subtle: #f0fdf4; /* success text 4.79:1 on it */
+  --warning: #a16207; /* yellow-700. 4.92:1; amber-800 was too close to destructive (ΔE 8.9) */
+  --warning-subtle: #fffbeb; /* warning text 4.75:1 on it */
+  --info: var(--primary); /* PRD: info uses the accent */
+  --info-subtle: var(--accent);
+
+  --ring: var(--primary); /* focus ring, 6.70:1 against background */
   --overlay: rgb(9 9 11 / 0.5);
+
+  /* Project and label colors: >= 3:1 on background, surface and muted (non-text graphics). */
+  --tag-slate: #64748b;
+  --tag-teal: #0d9488;
+  --tag-amber: #b45309;
+  --tag-rose: #e11d48;
+  --tag-green: #15803d;
+  --tag-sky: #0284c7;
+  --tag-orange: #ea580c;
+  --tag-pink: #db2777;
+
   /* Motion (RIZ-75): 120-200 ms ease-out; durations drop to ~0 under prefers-reduced-motion. */
   --duration-fast: 120ms;
   --duration-base: 200ms;
@@ -35,20 +74,41 @@
 
 .dark {
   --background: #09090b;
-  --foreground: #fafafa;
+  --foreground: #fafafa; /* 19.06:1 */
   --surface: #18181b;
   --muted: #27272a;
-  --muted-foreground: #a1a1aa;
+  --muted-foreground: #a1a1aa; /* 7.76:1 on background */
   --border: #27272a;
   --input: #71717a; /* 4.12:1 on background, 3.67:1 on surface */
-  --accent: #2dd4bf; /* 10.69:1 on background */
-  --accent-foreground: #042f2e;
-  --accent-subtle: #042f2e;
-  --ring: #2dd4bf;
-  --danger: #f87171; /* 7.19:1 */
+
+  --primary: #60a5fa; /* blue-400. 7.83:1 on background */
+  --primary-foreground: #172554; /* blue-950. 5.78:1 on primary */
+  --secondary: #27272a;
+  --secondary-foreground: #fafafa;
+  --accent: #172554;
+  --accent-foreground: #93c5fd; /* blue-300. 8.15:1 on accent */
+
+  --destructive: #f87171; /* 7.19:1 */
+  --destructive-foreground: #09090b;
+  --destructive-subtle: #450a0a; /* destructive text 5.84:1 on it */
   --success: #4ade80; /* 11.42:1 */
+  --success-subtle: #052e16; /* 8.55:1 */
   --warning: #fbbf24; /* 11.92:1 */
+  --warning-subtle: #451a03; /* 8.97:1 */
+  --info: var(--primary);
+  --info-subtle: var(--accent);
+
+  --ring: var(--primary);
   --overlay: rgb(0 0 0 / 0.7);
+
+  --tag-slate: #94a3b8;
+  --tag-teal: #2dd4bf;
+  --tag-amber: #fbbf24;
+  --tag-rose: #fb7185;
+  --tag-green: #4ade80;
+  --tag-sky: #38bdf8;
+  --tag-orange: #fb923c;
+  --tag-pink: #f472b6;
 }
 
 @theme {
@@ -80,6 +140,12 @@
   --spacing-sidebar-collapsed: 56px;
   --spacing-drawer: 280px;
   --spacing-command-list: 360px;
+  --spacing-textarea: 176px; /* 8 lines of 20px + 16px padding */
+  --spacing-panel: 480px; /* card side panel on wide screens */
+  --spacing-column: 288px; /* board column on tablet and up */
+  --spacing-column-mobile: 85vw; /* board column on phones: the next column peeks in */
+  --spacing-dialog: calc(100dvh - 32px); /* tallest a dialog gets before it scrolls */
+  --spacing-editor: 60dvh; /* document editor and preview height */
 
   /* Type scale (px / line-height). */
   --text-xs: 12px;
@@ -107,6 +173,7 @@
   --font-mono:
     "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
+  --radius-sm: 4px; /* checkbox, segmented control item */
   --radius-md: 6px;
   --radius-lg: 8px;
 
@@ -121,6 +188,8 @@
   --animate-pop-out: pop-out var(--duration-fast) var(--ease-out);
   --animate-slide-in-left: slide-in-left var(--duration-base) var(--ease-out);
   --animate-slide-out-left: slide-out-left var(--duration-fast) var(--ease-out);
+  --animate-slide-in-right: slide-in-right var(--duration-base) var(--ease-out);
+  --animate-slide-out-right: slide-out-right var(--duration-fast) var(--ease-out);
   --animate-spin: spin 800ms linear infinite;
   --animate-pulse: pulse 1600ms ease-in-out infinite;
 
@@ -156,6 +225,16 @@
       transform: translateX(-100%);
     }
   }
+  @keyframes slide-in-right {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes slide-out-right {
+    to {
+      transform: translateX(100%);
+    }
+  }
   @keyframes spin {
     to {
       transform: rotate(360deg);
@@ -179,24 +258,33 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-accent-subtle: var(--accent-subtle);
-  --color-ring: var(--ring);
-  --color-danger: var(--danger);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-subtle: var(--destructive-subtle);
   --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
   --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-info: var(--info);
+  --color-info-subtle: var(--info-subtle);
+  --color-ring: var(--ring);
   --color-overlay: var(--overlay);
 
   /* Project and label colors. Always paired with text (a key or a name), never color alone. */
-  --color-tag-slate: #64748b;
-  --color-tag-teal: #14b8a6;
-  --color-tag-amber: #f59e0b;
-  --color-tag-rose: #f43f5e;
-  --color-tag-green: #22c55e;
-  --color-tag-sky: #0ea5e9;
-  --color-tag-orange: #f97316;
-  --color-tag-pink: #ec4899;
+  --color-tag-slate: var(--tag-slate);
+  --color-tag-teal: var(--tag-teal);
+  --color-tag-amber: var(--tag-amber);
+  --color-tag-rose: var(--tag-rose);
+  --color-tag-green: var(--tag-green);
+  --color-tag-sky: var(--tag-sky);
+  --color-tag-orange: var(--tag-orange);
+  --color-tag-pink: var(--tag-pink);
 }
 
 /* Metric-matched fallback so the swap to Inter does not shift layout. */
@@ -213,6 +301,16 @@
   transition-property: color, background-color, border-color, opacity, box-shadow, transform;
   transition-duration: var(--duration-fast);
   transition-timing-function: var(--ease-out);
+}
+
+/*
+ * Long board columns (RIZ-102): the browser skips layout and paint of cards outside the viewport.
+ * 96px is a typical card height to reserve until a card has been rendered once; after that the
+ * browser remembers its real size ("auto").
+ */
+@utility card-lazy {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
 }
 
 /* Minimum 44x44 hit area on touch screens without changing the desktop layout. */
@@ -241,8 +339,8 @@
   }
 
   ::selection {
-    background-color: var(--accent);
-    color: var(--accent-foreground);
+    background-color: var(--primary);
+    color: var(--primary-foreground);
   }
 }
 
@@ -254,5 +352,75 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Rendered markdown (card description, documents). Tokens only; no decoration. */
+@layer components {
+  .markdown {
+    @apply text-base text-foreground;
+    overflow-wrap: anywhere;
+  }
+  .markdown > * + * {
+    margin-top: var(--spacing-3);
+  }
+  .markdown h1 {
+    @apply text-2xl font-semibold;
+  }
+  .markdown h2 {
+    @apply text-xl font-semibold;
+    margin-top: var(--spacing-6);
+  }
+  .markdown h3 {
+    @apply text-lg font-semibold;
+    margin-top: var(--spacing-4);
+  }
+  .markdown h4,
+  .markdown h5,
+  .markdown h6 {
+    @apply text-base font-semibold;
+  }
+  .markdown ul {
+    list-style: disc;
+    padding-left: var(--spacing-6);
+  }
+  .markdown ol {
+    list-style: decimal;
+    padding-left: var(--spacing-6);
+  }
+  .markdown li + li {
+    margin-top: var(--spacing-1);
+  }
+  .markdown a {
+    @apply text-primary underline underline-offset-2;
+  }
+  .markdown code {
+    @apply rounded-sm bg-muted font-mono text-sm;
+    padding: 0 var(--spacing-1);
+  }
+  .markdown pre {
+    @apply overflow-x-auto rounded-md border border-border bg-surface p-3;
+  }
+  .markdown pre code {
+    @apply bg-transparent p-0;
+  }
+  .markdown blockquote {
+    @apply border-l-2 border-border pl-3 text-muted-foreground;
+  }
+  .markdown hr {
+    @apply border-border;
+  }
+  .markdown table {
+    @apply block border-collapse overflow-x-auto text-sm;
+  }
+  .markdown th,
+  .markdown td {
+    @apply border border-border px-2 py-1 text-left;
+  }
+  .markdown th {
+    @apply bg-surface font-medium;
+  }
+  .markdown img {
+    max-width: 100%;
   }
 }

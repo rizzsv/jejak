@@ -21,7 +21,7 @@
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:preview": "wrangler d1 migrations apply DB --remote --env preview",
     "db:migrate:production": "wrangler d1 migrations apply DB --remote --env production",
-    "deploy:preview": "pnpm -C ../web build && wrangler deploy --env preview",
+    "deploy:preview": "pnpm -C ../web run build:preview && wrangler deploy --env preview",
     "deploy:production": "pnpm -C ../web build && wrangler deploy --env production",
     "r2:verify": "tsx ops/r2-verify.ts",
     "preview:check": "tsx ops/preview-check.ts",
@@ -33,6 +33,7 @@
     "@vaaleant/shared": "workspace:*",
     "better-auth": "1.7.30",
     "drizzle-orm": "0.45.4",
+    "fractional-indexing": "4.0.0",
     "hono": "4.13.27",
     "zod": "4.6.7"
   },

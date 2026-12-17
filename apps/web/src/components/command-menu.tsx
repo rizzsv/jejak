@@ -1,32 +1,66 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { FileText, History, Kanban, Monitor, Moon, Sun } from "lucide-react";
+import { formatCardRef, parseCardRef } from "@vaaleant/shared";
+import { FileText, History, Kanban, Monitor, Moon, SquareKanban, Sun } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useEffect, useState } from "react";
-import { projectsQuery } from "@/lib/queries";
+import { useState } from "react";
+import { COMMAND_GROUP_ORDER, SEARCH_GROUP_ORDER, useCommands } from "@/lib/commands";
+import type { CommandGroup } from "@/lib/commands";
+import { api, unwrap } from "@/lib/api";
+import { projectQuery } from "@/lib/queries";
+import { shortcutKeys } from "@/lib/shortcuts";
+import type { ShortcutId } from "@/lib/shortcuts";
 import { strings } from "@/strings";
-import { THEMES, useTheme } from "@/theme";
 import type { Theme } from "@/theme";
-import { ColorDot } from "./ui/misc";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 import {
   Command,
   CommandEmpty,
-  CommandGroup,
+  CommandGroup as CommandGroupList,
   CommandInput,
   CommandItem,
   CommandList,
 } from "./ui/command";
+import { Icon } from "./ui/icon";
+import { Kbd } from "./ui/misc";
 
 export const PROJECT_TABS = [
-  { to: "/p/$projectKey/board", label: strings.tabs.board, icon: Kanban },
-  { to: "/p/$projectKey/docs", label: strings.tabs.docs, icon: FileText },
-  { to: "/p/$projectKey/progress", label: strings.tabs.progress, icon: History },
-] as const;
+  {
+    to: "/p/$projectKey/board",
+    label: strings.tabs.board,
+    icon: Kanban,
+    shortcut: "goBoard",
+  },
+  { to: "/p/$projectKey/docs", label: strings.tabs.docs, icon: FileText, shortcut: "goDocs" },
+  {
+    to: "/p/$projectKey/progress",
+    label: strings.tabs.progress,
+    icon: History,
+    shortcut: "goProgress",
+  },
+] as const satisfies readonly {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  shortcut: ShortcutId;
+}[];
 
 export const THEME_ICONS: Record<Theme, LucideIcon> = { light: Sun, dark: Moon, system: Monitor };
 
-/** Opens on Ctrl+K / Cmd+K. This session covers navigation and theme only (RIZ-96). */
+export function ShortcutKeys({ id, className }: { id: ShortcutId; className?: string }) {
+  return (
+    <span className={className ?? "ml-auto flex items-center gap-1"}>
+      {shortcutKeys(id).map((key) => (
+        <Kbd key={key}>{key}</Kbd>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * The palette (RIZ-96): whatever the mounted screens registered, the active project's commands
+ * first. Opened with Ctrl+K / Cmd+K (the "palette" shortcut) or the search button.
+ */
 export function CommandMenu({
   open,
   onOpenChange,
@@ -34,35 +68,43 @@ export function CommandMenu({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const navigate = useNavigate();
+  const commands = useCommands();
   const { projectKey } = useParams({ strict: false });
-  const { setTheme } = useTheme();
-  const projects = useQuery(projectsQuery);
+  const project = useQuery({
+    ...projectQuery(projectKey ?? ""),
+    enabled: projectKey !== undefined,
+  });
   const [search, setSearch] = useState("");
+  const navigate = useNavigate();
+
+  // A card ID typed in the palette (RIZ-108): "JJK-12" (any case) finds that card among the
+  // user's projects and Enter opens its panel.
+  const ref = parseCardRef(search);
+  const cardRef = ref === null ? null : formatCardRef(ref.projectKey, ref.number);
+  const lookup = useQuery({
+    queryKey: ["card-ref", cardRef],
+    queryFn: () =>
+      unwrap(api.api.v1.cards["by-number"][":ref"].$get({ param: { ref: cardRef ?? "" } })),
+    enabled: open && cardRef !== null,
+    retry: false,
+    staleTime: 30 * 1000,
+  });
+  const found = cardRef !== null && lookup.data ? lookup.data : null;
 
   const changeOpen = (next: boolean) => {
     if (!next) setSearch(""); // every opening starts from an empty query
     onOpenChange(next);
   };
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault();
-        if (open) setSearch("");
-        onOpenChange(!open);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, onOpenChange]);
+  // The open project's commands come first while browsing (RIZ-96). Once the user types, projects
+  // come first instead, so Ctrl+K, a letter of the name or key, Enter switches project even when
+  // a project command's label also contains that letter.
+  const groupOrder = search.trim() === "" ? COMMAND_GROUP_ORDER : SEARCH_GROUP_ORDER;
 
-  const run = (action: () => void) => {
-    changeOpen(false);
-    action();
-  };
+  const heading = (group: CommandGroup) =>
+    group === "project"
+      ? strings.command.groups.project(project.data?.name ?? projectKey ?? "")
+      : strings.command.groups[group];
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
@@ -76,68 +118,62 @@ export function CommandMenu({
             onValueChange={setSearch}
           />
           <CommandList>
-            <CommandEmpty>{strings.command.empty}</CommandEmpty>
-            {projects.data && projects.data.items.length > 0 ? (
-              <CommandGroup heading={strings.command.groupProjects}>
-                {projects.data.items.map((project) => (
-                  <CommandItem
-                    key={project.id}
-                    value={`${project.key} ${project.name}`}
-                    onSelect={() => {
-                      run(() => {
-                        void navigate({
-                          to: "/p/$projectKey/board",
-                          params: { projectKey: project.key },
-                        });
-                      });
-                    }}
-                  >
-                    <ColorDot color={project.color} />
-                    <span className="truncate">{project.name}</span>
-                    <span className="ml-auto font-mono text-xs text-muted-foreground">
-                      {project.key}
-                    </span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
+            <CommandEmpty>
+              {cardRef !== null && lookup.isFetching
+                ? strings.command.findingCard(cardRef)
+                : strings.command.empty}
+            </CommandEmpty>
+            {found ? (
+              <CommandGroupList heading={strings.command.cardGroup}>
+                <CommandItem
+                  value={`${formatCardRef(found.projectKey, found.number)} ${found.title}`}
+                  onSelect={() => {
+                    changeOpen(false);
+                    void navigate({
+                      to: "/p/$projectKey/board",
+                      params: { projectKey: found.projectKey },
+                      search: { card: formatCardRef(found.projectKey, found.number) },
+                    });
+                  }}
+                >
+                  <Icon icon={SquareKanban} />
+                  <span className="truncate">{found.title}</span>
+                  <span className="ml-auto shrink-0 font-mono text-xs text-muted-foreground">
+                    {formatCardRef(found.projectKey, found.number)}
+                  </span>
+                </CommandItem>
+              </CommandGroupList>
             ) : null}
-            {projectKey ? (
-              <CommandGroup heading={strings.command.groupTabs}>
-                {PROJECT_TABS.map((tab) => (
-                  <CommandItem
-                    key={tab.to}
-                    value={`tab ${tab.label}`}
-                    onSelect={() => {
-                      run(() => {
-                        void navigate({ to: tab.to, params: { projectKey } });
-                      });
-                    }}
-                  >
-                    <tab.icon aria-hidden="true" />
-                    {tab.label}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            ) : null}
-            <CommandGroup heading={strings.command.groupTheme}>
-              {THEMES.map((theme) => {
-                const Icon = THEME_ICONS[theme];
-                return (
-                  <CommandItem
-                    key={theme}
-                    value={`theme ${strings.theme[theme]}`}
-                    onSelect={() => {
-                      run(() => {
-                        setTheme(theme);
-                      });
-                    }}
-                  >
-                    <Icon aria-hidden="true" />
-                    {strings.command.themeTo(strings.theme[theme])}
-                  </CommandItem>
-                );
-              })}
-            </CommandGroup>
+            {groupOrder.map((group) => {
+              const items = commands.filter((command) => command.group === group);
+              if (items.length === 0) return null;
+              return (
+                <CommandGroupList key={group} heading={heading(group)}>
+                  {items.map((command) => (
+                    <CommandItem
+                      key={command.id}
+                      // The label (plus key) is what cmdk matches; labels and keys are unique.
+                      value={[command.label, command.detail].filter(Boolean).join(" ")}
+                      keywords={command.keywords ? [command.keywords] : []}
+                      onSelect={() => {
+                        changeOpen(false);
+                        command.run();
+                      }}
+                    >
+                      {command.icon}
+                      <span className="truncate">{command.label}</span>
+                      {command.detail ? (
+                        <span className="ml-auto font-mono text-xs text-muted-foreground">
+                          {command.detail}
+                        </span>
+                      ) : command.shortcut ? (
+                        <ShortcutKeys id={command.shortcut} />
+                      ) : null}
+                    </CommandItem>
+                  ))}
+                </CommandGroupList>
+              );
+            })}
           </CommandList>
         </Command>
       </DialogContent>

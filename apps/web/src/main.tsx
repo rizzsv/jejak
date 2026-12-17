@@ -4,6 +4,7 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { TooltipProvider } from "./components/ui/misc";
+import { Toaster } from "./components/ui/toaster";
 import { ApiRequestError } from "./lib/api";
 import { routeTree } from "./routeTree.gen";
 import { ThemeProvider } from "./theme";
@@ -37,6 +38,9 @@ const router = createRouter({
   // Loaders read from the query cache, so let TanStack Query decide freshness.
   defaultPreloadStaleTime: 0,
   scrollRestoration: true,
+  // Keyed by path, not by history entry: switching back to a tab (Board, Dokumen, Progress) returns
+  // to where it was scrolled, and opening a card (a search param) does not move the page (RIZ-93).
+  getScrollRestorationKey: (location) => location.pathname,
 });
 
 declare module "@tanstack/react-router" {
@@ -63,10 +67,11 @@ createRoot(rootElement).render(
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delayDuration={400}>
           <RouterProvider router={router} />
+          <Toaster />
         </TooltipProvider>
         {QueryDevtools ? (
           <Suspense fallback={null}>
-            <QueryDevtools buttonPosition="bottom-right" />
+            <QueryDevtools buttonPosition="bottom-left" />
           </Suspense>
         ) : null}
       </QueryClientProvider>

@@ -68,6 +68,18 @@ Previews**, not Cloudflare Pages. `.github/workflows/preview.yml`:
 - **On close:** deletes the Worker Preview (`wrangler preview delete`) if the PR has the preview
   comment, then updates the comment.
 
+`BETTER_AUTH_URL` is never written into `env.preview` (or its `previews` block): every PR has its
+own host, so the deploy step sets it with `--var` to the URL the preflight worked out. Wrangler
+therefore warns on every `--env preview` command that `BETTER_AUTH_URL` exists at the top level but
+not in `env.preview.vars`. That warning is expected; do not silence it by copying a value into the
+file. A deploy without the `--var` fails closed: the Worker answers every `/api` request with a
+generic 500 until the variable is set (`src/config.ts`), and the smoke test fails. Both rules are
+tested offline (`ops/env-separation.test.ts`, `ops/preview-workflow.test.ts`).
+
+Worker Previews (`wrangler preview`, `preview delete`, `preview base-config`) are an **open beta**
+in Wrangler 4.173. Their flags were checked against `--help` of the installed version; recheck
+them after a Wrangler upgrade, and expect the first real run to be the first end-to-end test.
+
 Sign-in on previews uses the magic link only. GitHub OAuth is required in production alone,
 because a GitHub OAuth app has a single callback URL and every preview has its own host. Without
 GitHub credentials the login page shows "Login GitHub belum diatur di lingkungan ini."
@@ -101,7 +113,7 @@ plan, but **check billing first** (see "Free tier" below). Each step needs the o
    Do not enable r2.dev or a custom domain on the bucket. Then
    `pnpm r2:verify jejak-files-preview` must print `PRIVATE`.
 3. **First deploy of the preview Worker** (previews belong to an existing Worker):
-   `pnpm -C ../web build && pnpm exec wrangler deploy --env preview --var BETTER_AUTH_URL:https://jejak-preview.<subdomain>.workers.dev`
+   `pnpm -C ../web run build:preview && pnpm exec wrangler deploy --env preview --var BETTER_AUTH_URL:https://jejak-preview.<subdomain>.workers.dev`
 4. **Preview secrets**, shared by every PR preview:
    ```sh
    pnpm exec wrangler preview base-config secret put BETTER_AUTH_SECRET --env preview   # 32+ random chars
@@ -126,7 +138,7 @@ plan, but **check billing first** (see "Free tier" below). Each step needs the o
    reports the version, and the PR gets the comment.
 
 Production follows the same steps with `jejak-production` / `jejak-files-production`,
-`wrangler secret put … --env production` (plus `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`),
+`wrangler secret put … --env production` (plus `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`),
 a decided domain for `BETTER_AUTH_URL` and `MAIL_FROM`, and `pnpm r2:verify jejak-files-production`.
 There is no production workflow. A production deploy is a manual, approved step.
 
@@ -145,5 +157,7 @@ account already has one unrelated bucket, so R2 is enabled on it, and the billin
 be read with the available token (403). Before creating the buckets, the owner checks Billing →
 Subscriptions and R2 usage in the dashboard. Previews only ever write test files.
 
-A PR that gets more than 100 pushes reaches the deployment limit for its Preview. Close and
-reopen it to get a fresh Preview: closing deletes the old one.
+Free-plan limits for Worker Previews (Cloudflare docs, read 2026-12-17): 100 Previews per Worker and
+100 deployments per Preview; at either limit the oldest Preview or deployment is deleted
+automatically. The Previews and pricing pages list no charge for Previews, but they do not say
+"free" either.

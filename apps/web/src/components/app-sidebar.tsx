@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { LogOut, PanelLeft, Search } from "lucide-react";
+import { LayoutList, LogOut, PanelLeft, Search, Settings } from "lucide-react";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/cn";
@@ -20,10 +20,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
-import { Avatar, ColorDot, Kbd, Skeleton, Tooltip } from "./ui/misc";
-
-const isApple = /Mac|iPhone|iPad/.test(navigator.userAgent);
-const shortcutLabel = isApple ? "⌘K" : "Ctrl K";
+import { ariaKeyShortcuts } from "@/lib/shortcuts";
+import { ShortcutKeys } from "./command-menu";
+import { ProjectActions } from "./project-actions";
+import { Avatar, ColorDot, Skeleton, Tooltip } from "./ui/misc";
+import { Icon } from "@/components/ui/icon";
 
 interface SidebarProps {
   collapsed: boolean;
@@ -46,16 +47,23 @@ export function AppSidebar({
       >
         {collapsed ? null : <span className="text-lg font-semibold">{strings.app.name}</span>}
         {onToggleCollapsed ? (
-          <Tooltip content={collapsed ? strings.nav.expandSidebar : strings.nav.collapseSidebar}>
+          <Tooltip
+            content={
+              <span className="flex items-center gap-2">
+                {collapsed ? strings.nav.expandSidebar : strings.nav.collapseSidebar}
+                <ShortcutKeys id="sidebar" className="flex items-center gap-1 text-background" />
+              </span>
+            }
+          >
             <Button
               variant="ghost"
               size="icon"
               className={collapsed ? undefined : "ml-auto"}
               onClick={onToggleCollapsed}
               aria-label={collapsed ? strings.nav.expandSidebar : strings.nav.collapseSidebar}
-              aria-keyshortcuts="["
+              aria-keyshortcuts={ariaKeyShortcuts("sidebar")}
             >
-              <PanelLeft aria-hidden="true" />
+              <Icon icon={PanelLeft} />
             </Button>
           </Tooltip>
         ) : null}
@@ -67,24 +75,75 @@ export function AppSidebar({
         className={cn("text-muted-foreground", collapsed ? "self-center" : "justify-start")}
         onClick={onOpenPalette}
         aria-label={strings.nav.searchLabel}
-        aria-keyshortcuts="Control+K Meta+K"
+        aria-keyshortcuts={ariaKeyShortcuts("palette")}
       >
-        <Search aria-hidden="true" />
+        <Icon icon={Search} />
         {collapsed ? null : (
           <>
             <span className="truncate">{strings.nav.search}</span>
-            <Kbd className="ml-auto coarse:hidden">{shortcutLabel}</Kbd>
+            <ShortcutKeys id="palette" className="ml-auto flex items-center gap-1 coarse:hidden" />
           </>
         )}
       </Button>
 
       <nav aria-label={strings.nav.mainNav} className="min-h-0 flex-1 overflow-y-auto">
+        <AllProjectsLink collapsed={collapsed} onNavigate={onNavigate} />
         <ProjectList collapsed={collapsed} onNavigate={onNavigate} />
       </nav>
+
+      <SettingsLink collapsed={collapsed} onNavigate={onNavigate} />
 
       <UserMenu collapsed={collapsed} />
     </div>
   );
+}
+
+const navLinkClass =
+  "flex h-control-sm tap-target items-center gap-2 rounded-md px-2 text-base text-muted-foreground transition-fast hover:bg-muted hover:text-foreground data-[status=active]:bg-muted data-[status=active]:font-medium data-[status=active]:text-foreground";
+
+/** The dashboard (RIZ-95), the list of every project. */
+function AllProjectsLink({
+  collapsed,
+  onNavigate,
+}: {
+  collapsed: boolean;
+  onNavigate?: (() => void) | undefined;
+}) {
+  const link = (
+    <Link
+      to="/"
+      onClick={onNavigate}
+      activeOptions={{ exact: true }}
+      aria-label={collapsed ? strings.nav.allProjects : undefined}
+      className={cn(navLinkClass, collapsed && "justify-center")}
+    >
+      <Icon icon={LayoutList} />
+      {collapsed ? null : <span className="truncate">{strings.nav.allProjects}</span>}
+    </Link>
+  );
+  return collapsed ? <Tooltip content={strings.nav.allProjects}>{link}</Tooltip> : link;
+}
+
+/** Settings (RIZ-91, RIZ-93), also in the user menu. */
+function SettingsLink({
+  collapsed,
+  onNavigate,
+}: {
+  collapsed: boolean;
+  onNavigate?: (() => void) | undefined;
+}) {
+  const link = (
+    <Link
+      to="/settings"
+      onClick={onNavigate}
+      aria-label={collapsed ? strings.nav.settings : undefined}
+      className={cn(navLinkClass, collapsed && "justify-center")}
+    >
+      <Icon icon={Settings} />
+      {collapsed ? null : <span className="truncate">{strings.nav.settings}</span>}
+    </Link>
+  );
+  return collapsed ? <Tooltip content={strings.nav.settings}>{link}</Tooltip> : link;
 }
 
 function ProjectList({
@@ -134,8 +193,8 @@ function ProjectList({
               onClick={onNavigate}
               aria-label={collapsed ? `${project.name} (${project.key})` : undefined}
               className={cn(
-                "flex h-control-sm tap-target items-center gap-2 rounded-md px-2 text-base text-muted-foreground transition-fast hover:bg-muted hover:text-foreground data-[status=active]:bg-muted data-[status=active]:font-medium data-[status=active]:text-foreground",
-                collapsed && "justify-center",
+                navLinkClass,
+                collapsed ? "justify-center" : "min-w-0 flex-1 pr-8 coarse:pr-12",
               )}
               activeOptions={{ exact: false }}
             >
@@ -148,9 +207,22 @@ function ProjectList({
               )}
             </Link>
           );
+          if (collapsed) {
+            return (
+              <li key={project.id}>
+                <Tooltip content={project.name}>{link}</Tooltip>
+              </li>
+            );
+          }
+          // The "…" menu sits over the row's right edge: shown on hover or keyboard focus with a
+          // fine pointer, always on touch screens (RIZ-94).
           return (
-            <li key={project.id}>
-              {collapsed ? <Tooltip content={project.name}>{link}</Tooltip> : link}
+            <li key={project.id} className="group relative flex items-center">
+              {link}
+              <ProjectActions
+                project={project}
+                className="absolute right-0 size-control-sm opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 coarse:opacity-100"
+              />
             </li>
           );
         })}
@@ -203,16 +275,22 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
           }}
         >
           {THEMES.map((item) => {
-            const Icon = THEME_ICONS[item];
+            const glyph = THEME_ICONS[item];
             return (
               <DropdownMenuRadioItem key={item} value={item}>
-                <Icon aria-hidden="true" />
+                <Icon icon={glyph} />
                 {strings.theme[item]}
               </DropdownMenuRadioItem>
             );
           })}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/settings">
+            <Icon icon={Settings} />
+            {strings.user.settings}
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem
           disabled={signingOut}
           onSelect={(event) => {
@@ -220,7 +298,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
             void signOut();
           }}
         >
-          <LogOut aria-hidden="true" />
+          <Icon icon={LogOut} />
           {signingOut ? strings.user.signingOut : strings.user.signOut}
         </DropdownMenuItem>
         {health.data ? (

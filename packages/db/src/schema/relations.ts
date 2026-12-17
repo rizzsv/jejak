@@ -1,6 +1,6 @@
 import { relations } from "drizzle-orm";
 import { user } from "./auth";
-import { boardColumn, card, cardLabel, checklistItem, label } from "./board";
+import { boardColumn, card, cardActivity, cardLabel, checklistItem, label } from "./board";
 import { cardDocument, document, documentVersion } from "./documents";
 import { progressCommit } from "./progress";
 import { project } from "./projects";
@@ -28,6 +28,11 @@ export const cardRelations = relations(card, ({ one, many }) => ({
   checklistItems: many(checklistItem),
   documents: many(cardDocument),
   progressCommits: many(progressCommit),
+  activity: many(cardActivity),
+}));
+
+export const cardActivityRelations = relations(cardActivity, ({ one }) => ({
+  card: one(card, { fields: [cardActivity.cardId], references: [card.id] }),
 }));
 
 export const labelRelations = relations(label, ({ one, many }) => ({

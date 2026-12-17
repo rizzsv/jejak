@@ -15,6 +15,8 @@ const configSchema = z
     BETTER_AUTH_URL: z.url({ protocol: /^https?$/ }),
     GITHUB_CLIENT_ID: optionalNonEmpty,
     GITHUB_CLIENT_SECRET: optionalNonEmpty,
+    GOOGLE_CLIENT_ID: optionalNonEmpty,
+    GOOGLE_CLIENT_SECRET: optionalNonEmpty,
     RESEND_API_KEY: optionalNonEmpty,
     MAIL_FROM: nonEmpty.regex(/^(?:[^<>]+ <[^\s<>@]+@[^\s<>@]+>|[^\s<>@]+@[^\s<>@]+)$/, {
       error: 'must be "Name <address@domain>" or "address@domain"',
@@ -24,12 +26,18 @@ const configSchema = z
   .superRefine((config, ctx) => {
     const isLocal = config.ENVIRONMENT === "development" || config.ENVIRONMENT === "test";
     if (!isLocal) {
-      // Magic link (Resend) is the sign-in that works everywhere. GitHub OAuth is required only in
-      // production: its app has a single callback host, and each pull request Preview gets its own
-      // host (RIZ-69), so previews sign in by magic link.
+      // Magic link (Resend) is the sign-in that works everywhere. GitHub and Google OAuth are
+      // required only in production: an OAuth app has fixed callback hosts, and each pull request
+      // Preview gets its own host (RIZ-69), so previews sign in by magic link (DECISIONS #71, #74).
       const required =
         config.ENVIRONMENT === "production"
-          ? (["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "RESEND_API_KEY"] as const)
+          ? ([
+              "GITHUB_CLIENT_ID",
+              "GITHUB_CLIENT_SECRET",
+              "GOOGLE_CLIENT_ID",
+              "GOOGLE_CLIENT_SECRET",
+              "RESEND_API_KEY",
+            ] as const)
           : (["RESEND_API_KEY"] as const);
       for (const key of required) {
         if (config[key] === undefined) {
@@ -44,12 +52,16 @@ const configSchema = z
         ctx.addIssue({ code: "custom", path: ["BETTER_AUTH_URL"], message: "must use https" });
       }
     }
-    if ((config.GITHUB_CLIENT_ID === undefined) !== (config.GITHUB_CLIENT_SECRET === undefined)) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["GITHUB_CLIENT_SECRET"],
-        message: "set both GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET, or neither",
-      });
+    for (const provider of ["GITHUB", "GOOGLE"] as const) {
+      const id = config[`${provider}_CLIENT_ID`];
+      const secret = config[`${provider}_CLIENT_SECRET`];
+      if ((id === undefined) !== (secret === undefined)) {
+        ctx.addIssue({
+          code: "custom",
+          path: [`${provider}_CLIENT_SECRET`],
+          message: `set both ${provider}_CLIENT_ID and ${provider}_CLIENT_SECRET, or neither`,
+        });
+      }
     }
   });
 

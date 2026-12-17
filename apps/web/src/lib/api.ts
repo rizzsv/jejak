@@ -43,15 +43,26 @@ export async function unwrap<R extends ClientResponse<unknown, number, "json">>(
   }
   const body: unknown = await response.json().catch(() => null);
   if (response.ok) return body as SuccessBody<R>;
+  throw toRequestError(response.status, body);
+}
 
+/** For calls answered with 204 and no body (delete, archive). Throws like `unwrap`. */
+export async function send(request: Promise<ClientResponse<unknown>>): Promise<void> {
+  let response: ClientResponse<unknown>;
+  try {
+    response = await request;
+  } catch {
+    throw new ApiRequestError(0, "network", "Network request failed.");
+  }
+  if (response.ok) return;
+  throw toRequestError(response.status, await response.json().catch(() => null));
+}
+
+function toRequestError(status: number, body: unknown): ApiRequestError {
   const parsed = apiErrorSchema.safeParse(body);
   if (!parsed.success) {
-    throw new ApiRequestError(
-      response.status,
-      "internal",
-      `Unexpected ${String(response.status)}.`,
-    );
+    return new ApiRequestError(status, "internal", `Unexpected ${String(status)}.`);
   }
   const { code, message, fields } = parsed.data.error;
-  throw new ApiRequestError(response.status, code, message, fields);
+  return new ApiRequestError(status, code, message, fields);
 }

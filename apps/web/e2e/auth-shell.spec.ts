@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { e2eEmail, latestMagicLinkToken } from "./local-db";
 
-// Both tests sign in the same per-project user, so they must not request links at the same time.
-test.describe.configure({ mode: "serial" });
-
-test("magic-link login returns to the requested page and shows the user's projects", async ({
+/*
+ * One test, one sign-in: magic-link verification is rate limited per IP, and every spec file
+ * shares that budget. The not-found check runs in the same signed-in session.
+ */
+test("magic-link login returns to the requested page, shows the user's projects and hides others", async ({
   page,
 }, testInfo) => {
   const email = e2eEmail(testInfo.project.name);
@@ -33,26 +34,15 @@ test("magic-link login returns to the requested page and shows the user's projec
   await expect(
     page.getByRole("heading", { level: 1, name: "War Tiket & Flash Sale" }),
   ).toBeVisible();
-  await expect(page.getByText("Dokumen belum tersedia")).toBeVisible();
+  await expect(page.getByRole("tablist", { name: "Jenis dokumen" })).toBeVisible();
+
+  // A project that does not exist or is not yours shows the same not-found state.
+  await page.goto("/p/ZZZ/board");
+  await expect(page.getByRole("heading", { name: "Project tidak ditemukan" })).toBeVisible();
 
   // The same link cannot be used twice.
   await page.context().clearCookies();
   await page.goto(verify);
   await expect(page).toHaveURL(/\/login\?error=/);
   await expect(page.getByRole("alert")).toHaveText(/sudah kedaluwarsa atau sudah dipakai/);
-});
-
-test("a project that does not exist or is not yours shows not found", async ({
-  page,
-}, testInfo) => {
-  const email = e2eEmail(testInfo.project.name);
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Kirim link masuk" }).click();
-  await expect(page.getByRole("heading", { name: "Cek email kamu" })).toBeVisible();
-  await page.goto(
-    `/api/auth/magic-link/verify?token=${latestMagicLinkToken(email)}&callbackURL=%2FZZZ&errorCallbackURL=%2Flogin`,
-  );
-  await page.goto("/p/ZZZ/board");
-  await expect(page.getByRole("heading", { name: "Project tidak ditemukan" })).toBeVisible();
 });

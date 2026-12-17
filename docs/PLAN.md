@@ -125,7 +125,105 @@ Ownership: every query filters on `project.user_id = session.user.id` inside the
 
 Rate limits (Better Auth, `storage: "database"`, `enabled: true` in every environment): global 100 requests / 10 s per IP; `/sign-in/magic-link` 3 / 60 s; `/sign-in/social` 10 / 60 s; `/magic-link/verify` 10 / 60 s. The IP comes from `cf-connecting-ip`.
 
-Security: Hono `secureHeaders` on Worker responses and a `_headers` file for assets. CSP is `default-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`, plus `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. The theme script is a separate file, so CSP needs no `unsafe-inline` for scripts. Hono `csrf()` (Origin check) runs on non-GET `/api/*` routes; none exist yet, but it is wired in now. API JSON responses use `Cache-Control: no-store`.
+Security: Hono `secureHeaders` on Worker responses and a `_headers` file for assets. CSP is `default-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com https://lh3.googleusercontent.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`, plus `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. The theme script is a separate file, so CSP needs no `unsafe-inline` for scripts. Hono `csrf()` (Origin check) runs on non-GET `/api/*` routes; none exist yet, but it is wired in now. API JSON responses use `Cache-Control: no-store`.
+
+### Routes added in Phase 2
+
+All under `/api/v1/projects/:key` (session required). `projectScope` loads the project with
+`user_id = session.user.id`: another user's project is **404**, a write to an archived project is
+**409 `conflict`**. Child ids (commits, labels, documents, versions, checklist items) are always
+looked up inside that project, so an id from another project is 404 (or 400 when it is sent in a
+body, such as a label or document id). Error codes: `unauthorized`, `not_found`,
+`validation_failed`, `rate_limited`, `conflict`, `reauthentication_required`, `internal`.
+
+| Method              | Path (after `/api/v1/projects`)                   | Notes                                                                                    |
+| ------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| POST                | `/`                                               | Create project; five default columns; duplicate key 409                                  |
+| GET, POST           | `/:key/commits`                                   | Timeline, cursor pages; create (one linked card at most, DECISIONS #59)                  |
+| GET                 | `/:key/commits/latest`                            | Banner                                                                                   |
+| PATCH, DELETE       | `/:key/commits/:id`                               | Only within 24 hours, else 409                                                           |
+| GET                 | `/:key/board`                                     | Columns, cards (with label ids and checklist summary), labels                            |
+| POST                | `/:key/cards`                                     | Number from `project.card_seq` in the same batch                                         |
+| GET, PATCH, DELETE  | `/:key/cards/:number`                             | PATCH fields incl. `labelIds` and `documentIds` (replace the set, DECISIONS #60)         |
+| POST                | `/:key/cards/:number/move`                        | `{ columnId, beforeId?, afterId? }`; position by fractional index (ADR 0005)             |
+| POST                | `/:key/cards/:number/archive`                     |                                                                                          |
+| POST, PATCH, DELETE | `/:key/cards/:number/checklist[/:itemId]`         |                                                                                          |
+| POST, PATCH, DELETE | `/:key/labels[/:id]`                              | Name unique per project (409)                                                            |
+| GET, POST           | `/:key/documents`                                 | `?type=prd\|erd\|doc`                                                                    |
+| GET, PATCH, DELETE  | `/:key/documents/:id`                             | PATCH with `baseUpdatedAt`; stale 409 (#67); content > 500 KB 400; snapshot every 10 min |
+| GET, POST           | `/:key/documents/:id/versions`                    | List; POST saves a version now                                                           |
+| GET                 | `/:key/documents/:id/versions/:versionId`         |                                                                                          |
+| POST                | `/:key/documents/:id/versions/:versionId/restore` | Snapshots the current text first (#66)                                                   |
+
+### Routes added in Phase 3
+
+All under `/api/v1/account` (session required, the user is always the session's user):
+
+| Method | Path      | Input                                 | Output                       | Errors                                                                                 |
+| ------ | --------- | ------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------- |
+| GET    | `/`       |                                       | `{ id, name, email, image }` | 401                                                                                    |
+| PATCH  | `/`       | `{ name }` (trimmed, 1 to 80)         | the renamed account          | 400 `validation_failed` with `fields.name`, 401, 429                                   |
+| POST   | `/delete` | `{ email }` (the account's, any case) | 204, session cookie cleared  | 400 `validation_failed` with `fields.email`, 401, 403 `reauthentication_required`, 429 |
+
+Sign-in now also offers Google (`/api/auth/sign-in/social` with `provider: "google"`), and
+`/api/auth/revoke-sessions` signs out everywhere. Every `/api/v1` write is limited to 120 per
+minute per user (429 `rate_limited` with `Retry-After`, DECISIONS #75).
+
+### Routes added in Phase 4
+
+Project management under `/api/v1/projects` (session required, every query filtered on the
+session's user; another user's project is 404). Projects are addressed by key (DECISIONS #80).
+
+| Method | Path            | Input                                                                                               | Output                                                                                                             | Errors                                                             |
+| ------ | --------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| GET    | `/`             | `status?` `active\|archived`, `sort?` `recent\|name\|updated` (default recent), `limit?`, `cursor?` | `{ items, nextCursor }`; items include `inProgressCount` and `updatedAt`                                           | 400 (`fields.cursor` when the cursor belongs to another sort), 401 |
+| POST   | `/`             | `{ name, key?, color, description? }` (description trimmed, at most 500, empty is null)             | 201 project with five default columns                                                                              | 400, 401, 409 duplicate key, 429                                   |
+| PATCH  | `/:key`         | `{ name?, description?, color? }`, at least one; key, status and unknown fields are dropped         | the updated project                                                                                                | 400, 401, 404, 409 when archived, 429                              |
+| POST   | `/:key/archive` |                                                                                                     | the project (idempotent)                                                                                           | 401, 404, 429                                                      |
+| POST   | `/:key/restore` |                                                                                                     | the project (idempotent)                                                                                           | 401, 404, 429                                                      |
+| DELETE | `/:key`         |                                                                                                     | 204; R2 files under `u/<userId>/p/<projectId>/` first, then the row and every child row by cascade (DECISIONS #83) | 401, 404, 409 when not archived, 429                               |
+
+Under `/api/v1/account`: `GET /` now includes `dismissedHints`, and `PUT /hints/:hint` (only
+`commit-progress`) stores a dismissed first-run hint for the session's user: 204, idempotent,
+400 for an unknown hint (DECISIONS #85).
+
+Web routes: `/` (dashboard, `?view=archived`, `?sort=name|updated`), `/p/$key/board`
+(`?new=card` opens the add-card field), `/p/$key/docs` (`?new=document`), `/p/$key/docs/$docId`,
+`/p/$key/progress`, `/settings`.
+
+### Routes added in Phase 5
+
+Board columns under `/api/v1/projects/:key/columns` (same scope as every board route: another
+user's project or column is 404, an archived project 409; DECISIONS #89 to #91):
+
+| Method | Path   | Input                                                                                                     | Output                   | Errors                                                                                                                                                          |
+| ------ | ------ | --------------------------------------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/`    | `{ name }` (trimmed, 1 to 40)                                                                             | 201 `{ id, name }`, last | 400, 401, 404, 409 duplicate name (`fields.name`, any case) or 20 columns, 409 archived, 429                                                                    |
+| PATCH  | `/:id` | `{ name?, afterId?, beforeId? }`; `afterId` and `beforeId` together (null at an end), at least one change | the column               | 400 (unknown or own neighbour), 401, 404, 409 duplicate name, 409 archived, 429                                                                                 |
+| DELETE | `/:id` | query `moveCardsTo?` (another column of the board), required when the column holds cards                  | `{ movedCards }`         | 400 `fields.moveCardsTo` (unknown or same column), 401, 404, 409 `fields.id` last column, 409 `fields.moveCardsTo` cards without destination, 409 archived, 429 |
+
+Cards:
+
+| Method | Path                                                    | Input                                                                                       | Output                                       | Errors                                                                              |
+| ------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------- |
+| GET    | `/api/v1/cards/by-number/:ref`                          | `KEY-N`, any case                                                                           | `{ projectKey, projectName, number, title }` | 401, 404 (not an ID, not the user's, or not live)                                   |
+| PUT    | `/api/v1/projects/:key/cards/:number/labels`            | `{ labelIds }` (max 20)                                                                     | the card detail                              | 400 (label of another project), 401, 404, 409 archived, 429                         |
+| PATCH  | `/api/v1/projects/:key/cards/:number/checklist/:itemId` | `{ text?, done?, afterId?, beforeId? }`; `afterId` and `beforeId` together (null at an end) | the item                                     | 400 (unknown or own neighbour, or only one of the two), 401, 404, 409 archived, 429 |
+
+`GET /projects/:key/cards/:number` now also returns `activity` (newest first, at most 50) and the
+latest linked progress `commits` (at most 50). Card excerpts on the board are 1,000 characters.
+
+Correction to the data model in section 3: `position` on `board_column`, `card` and
+`checklist_item` is text (a fractional key, ADR 0005), not real, and `card.column_id` is
+`ON DELETE SET NULL` with the guarded column delete of DECISIONS #91 instead of RESTRICT.
+
+Database: migration `0002_steep_squadron_sinister.sql` adds `card_activity` (id, card_id with
+cascade delete, type with a CHECK, from_value, to_value, created_at) and the index
+`card_activity_card_created_idx`. Earlier migrations are unchanged. Apply locally with
+`pnpm -C apps/api db:migrate:local`; never against production without the owner.
+
+Web: `/p/$key/board?card=KEY-N` opens the card panel (a bare number still works); the filters
+`label` and `priority` take several values.
 
 ## 5. Environment variables
 
@@ -164,6 +262,9 @@ All copy lives in `src/strings.ts`. It is my draft and gets listed as draft in t
 Defined once in `tokens.css` (`:root` and `.dark`) and mapped through Tailwind `@theme inline`. Tailwind's default color, font-size, radius and shadow scales are reset (`--color-*: initial` and so on), so values outside the scale do not compile. Spacing uses Tailwind's 4px multiplier; staying on 4/8/12/16/24/32/48 is enforced in review, not by the compiler.
 
 **Color (accent: teal, provisional because the color in your answer was left blank)**
+
+> Superseded: the final tokens (brand blue, renamed semantic tokens) are in
+> `docs/design/COLOR_TOKENS.md`. This table is the Phase 1 plan as written.
 
 | Token                                | Light                               | Dark                        | Contrast (measured)                     |
 | ------------------------------------ | ----------------------------------- | --------------------------- | --------------------------------------- |
@@ -212,3 +313,23 @@ Risks:
 - **Brand-new major versions** (Vite 8, Vitest 5, ESLint 10, Tailwind 4.3): if a peer conflict appears during install, I drop to the previous minor/major and record it in DECISIONS.md.
 
 Not built this session: project create/edit/archive UI and API, dashboard page, kanban, documents, progress commit, R2 uploads, Google login, account settings, Playwright e2e, CI and preview deploys, logo/favicon (RIZ-81), any actual deploy.
+
+### Known gaps after Phase 5
+
+- **Restore during an R2 delete (Phase 4).** Deleting an archived project removes its R2 files
+  first, then the row. A restore that lands between the two steps brings back a project whose files
+  are already gone. Not a board issue; left as is, to be closed with a "deleting" state on the
+  project.
+- **Project edit rollback has no automated test (Phase 4).** The optimistic rollback of the board
+  (move, column move, create) is tested in `board.spec.ts` with a failing route; the same rollback
+  in the project edit dialog is still only checked by hand.
+- **E2E sign-in budget (Phase 5).** A full run sends 10 magic links, exactly the per-IP limit of
+  10 per 15 minutes, and verifies about 12, over the 10 per minute; the sign-in helper waits out a
+  429 on verification (`Retry-After`), but a send over the limit fails. A new spec that signs in,
+  or a CI retry of one, needs a shared sign-in first (a setup project saving `storageState`).
+- **Keyboard drag has no e2e of its own (Phase 5).** Moving a card by keyboard is tested with
+  Shift+Left/Right; dnd-kit's keyboard sensor (Space, arrows, Space) and its announcements are
+  wired but not driven by a test yet.
+- **Not verifiable in this environment (Phase 5):** 60 fps scroll and drag with 200 cards on a real
+  phone, long press on a real touch screen (the test drives Chromium touch events), and the
+  board with a screen reader (NVDA, VoiceOver). These need the owner's devices.

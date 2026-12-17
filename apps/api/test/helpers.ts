@@ -130,3 +130,19 @@ export async function insertCard(
   if (row === undefined) throw new Error("card insert returned no row");
   return row;
 }
+
+/** JSON requests as one signed-in user: `call("POST", "/api/v1/…", body)` → status + parsed body. */
+export function asUser(request: ReturnType<typeof createTestApp>["request"], cookie: string) {
+  return async function call(method: string, path: string, body?: unknown) {
+    const response = await request(path, {
+      method,
+      headers: {
+        Cookie: cookie,
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const text = await response.text();
+    return { status: response.status, body: text === "" ? null : (JSON.parse(text) as unknown) };
+  };
+}

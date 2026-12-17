@@ -10,6 +10,8 @@ import { codeForStatus, jsonError } from "./errors";
 import { describeError, log } from "./log";
 import { requestContext } from "./middleware";
 import type { AppDependencies } from "./middleware";
+import { accountRoutes } from "./routes/account";
+import { cardLookupRoutes } from "./routes/board";
 import { projectRoutes } from "./routes/projects";
 
 const API_BODY_LIMIT_BYTES = 1024 * 1024;
@@ -52,7 +54,9 @@ export function createApp(deps: AppDependencies) {
     .get("/health", (c) =>
       c.json({ status: "ok", version: c.var.config.BUILD_VERSION } satisfies HealthResponse, 200),
     )
-    .route("/projects", projectRoutes);
+    .route("/account", accountRoutes)
+    .route("/projects", projectRoutes)
+    .route("/cards", cardLookupRoutes);
 
   const routes = app.route("/api/v1", v1);
 

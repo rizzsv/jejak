@@ -3,6 +3,8 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 import { strings } from "@/strings";
+import { useReturnFocus } from "./use-return-focus";
+import { Icon } from "./icon";
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
@@ -31,8 +33,11 @@ export function DialogContent({
   className,
   children,
   showClose = true,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: DialogContentProps) {
+  const returnFocus = useReturnFocus(onOpenAutoFocus, onCloseAutoFocus);
   return (
     <DialogPrimitive.Portal>
       <DialogOverlay />
@@ -42,6 +47,7 @@ export function DialogContent({
           className,
         )}
         {...props}
+        {...returnFocus}
       >
         {children}
         {showClose ? (
@@ -49,7 +55,7 @@ export function DialogContent({
             className="absolute top-3 right-3 inline-flex size-control-sm tap-target items-center justify-center rounded-md text-muted-foreground transition-fast hover:bg-muted hover:text-foreground"
             aria-label={strings.common.close}
           >
-            <X className="size-4" aria-hidden="true" />
+            <Icon icon={X} />
           </DialogPrimitive.Close>
         ) : null}
       </DialogPrimitive.Content>

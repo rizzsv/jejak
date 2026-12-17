@@ -2,6 +2,7 @@ import { Check } from "lucide-react";
 import { DropdownMenu as Menu } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
+import { Icon } from "./icon";
 
 export const DropdownMenu = Menu.Root;
 export const DropdownMenuTrigger = Menu.Trigger;
@@ -42,7 +43,7 @@ export function DropdownMenuRadioItem({
     <Menu.RadioItem className={cn(itemClass, "pr-8", className)} {...props}>
       {children}
       <Menu.ItemIndicator className="absolute right-2 inline-flex">
-        <Check aria-hidden="true" />
+        <Icon icon={Check} />
       </Menu.ItemIndicator>
     </Menu.RadioItem>
   );

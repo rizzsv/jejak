@@ -8,6 +8,20 @@
       "when": 1797403345245,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797474183198,
+      "tag": "0001_little_purifiers",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797477886881,
+      "tag": "0002_steep_squadron_sinister",
+      "breakpoints": true
     }
   ]
 }
