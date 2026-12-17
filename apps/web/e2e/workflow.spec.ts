@@ -7,11 +7,13 @@ import { signIn } from "./sign-in";
  * The Phase 2 loop end to end, as one fresh user per browser (scope "workflow", removed by global
  * setup): create a project, fill the board, move a card by keyboard, edit it in the panel, commit
  * progress, see it in the banner and the timeline, write a document with autosave and versions,
- * link it to a card, confirm another user's data stays out of reach, then rename and delete the
- * account in Settings (RIZ-91). One sign-in per browser:
+ * link it to a card, confirm another user's data stays out of reach, manage the project from the
+ * dashboard (edit, archive, restore, delete), then rename and delete the account in Settings
+ * (RIZ-91). One sign-in per browser:
  * magic-link verification is rate limited per IP.
  */
-test.setTimeout(120_000);
+// One long journey on purpose (one sign-in per browser); about two minutes on a laptop.
+test.setTimeout(180_000);
 
 async function columnCards(page: Page, column: string) {
   return page
@@ -33,7 +35,7 @@ test("project, board, card panel, commit, timeline, documents and isolation", as
 
   // Dashboard: no projects yet, create one (RIZ-92).
   await expect(page.getByRole("heading", { name: "Belum ada project" })).toBeVisible();
-  await page.getByRole("button", { name: "Buat project" }).click();
+  await page.getByRole("button", { name: "Buat project pertama" }).click();
   const create = page.getByRole("dialog", { name: "Buat project" });
   await create.getByLabel("Nama project").fill("Alur Kerja");
   await expect(create.getByLabel("Key")).toHaveValue("AK"); // suggested from the name
@@ -49,6 +51,15 @@ test("project, board, card panel, commit, timeline, documents and isolation", as
       page.getByRole("heading", { level: 2, name: new RegExp(`^${name}`) }),
     ).toBeVisible();
   }
+  // First run (RIZ-98): a hint in the empty Backlog on a keyboard device, and C opens the field.
+  if (!mobile) {
+    await expect(page.getByRole("region", { name: /^Backlog/ })).toContainText(
+      "Tekan C untuk menambah card.",
+    );
+    await page.keyboard.press("c");
+    await expect(page.getByRole("textbox", { name: "Tambah card ke Backlog" })).toBeFocused();
+    await page.keyboard.press("Escape");
+  }
   await page.getByRole("button", { name: "Tambah card ke Backlog" }).click();
   const title = page.getByRole("textbox", { name: "Tambah card ke Backlog" });
   await title.fill("Card pertama");
@@ -59,6 +70,13 @@ test("project, board, card panel, commit, timeline, documents and isolation", as
   await expect(page.getByRole("button", { name: `${key}-2 Card kedua` })).toBeVisible();
   await title.press("Escape");
   expect(await columnCards(page, "Backlog")).toEqual(["1", "2"]);
+
+  // After the first card, a one-line hint near "Commit progress" (RIZ-98). Dismissed once, it
+  // stays gone: stored per user on the server, checked again after the reload below.
+  const commitHint = page.getByText(/^Selesai kerja\? Commit progress/);
+  await expect(commitHint).toBeVisible();
+  await page.getByRole("button", { name: "Tutup petunjuk" }).click();
+  await expect(commitHint).toBeHidden();
 
   // No horizontal page scroll: the columns scroll inside the board only.
   const overflow = await page.evaluate(
@@ -83,6 +101,12 @@ test("project, board, card panel, commit, timeline, documents and isolation", as
   await expect.poll(() => columnCards(page, "Backlog")).toEqual(["2", "1"]);
   await page.reload();
   await expect.poll(() => columnCards(page, "Backlog")).toEqual(["2", "1"]);
+  await expect(commitHint).toBeHidden();
+  expect(
+    queryLocalD1(
+      `SELECT h.hint FROM user_hint h JOIN user u ON u.id = h.user_id WHERE u.email = '${email}'`,
+    ),
+  ).toEqual([{ hint: "commit-progress" }]);
 
   // Card panel (RIZ-105): URL holds the card; description saves on blur and renders sanitized.
   await page.getByRole("button", { name: `${key}-1 Card pertama` }).click();
@@ -127,8 +151,24 @@ test("project, board, card panel, commit, timeline, documents and isolation", as
   await expect(page.getByText("Board terisi dua card")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Ubah commit/ })).toBeVisible();
 
+  // Shortcuts (RIZ-97): "?" lists them from the registry; G then D switches tab without a reload.
+  await page.keyboard.press("?");
+  const help = page.getByRole("dialog", { name: "Shortcut keyboard" });
+  await expect(help).toContainText("Commit progress");
+  await expect(help).toContainText("Ke Dokumen");
+  await page.keyboard.press("Escape");
+  await expect(help).toBeHidden();
+  await page.evaluate(() => {
+    (window as { __sameDocument?: boolean }).__sameDocument = true;
+  });
+  await page.keyboard.press("g");
+  await page.keyboard.press("d");
+  await expect(page).toHaveURL(new RegExp(`/p/${key}/docs`));
+  expect(await page.evaluate(() => (window as { __sameDocument?: boolean }).__sameDocument)).toBe(
+    true,
+  );
+
   // Documents (RIZ-110, RIZ-111, RIZ-114): create, write with "/", autosave, reload, version.
-  await page.getByRole("link", { name: "Dokumen" }).click();
   await page.getByRole("tab", { name: /Docs/ }).click();
   await page.getByRole("button", { name: "Buat dokumen" }).first().click();
   await page.getByRole("dialog").getByLabel("Judul").fill("Catatan teknis");
@@ -183,6 +223,89 @@ test("project, board, card panel, commit, timeline, documents and isolation", as
   );
   expect(status).toBe(404);
 
+  // Project management from the dashboard (RIZ-94): edit, archive with undo, restore, delete.
+  await page.goto("/");
+  const active = page.getByRole("list", { name: "Daftar project, urut dari commit terakhir" });
+  const actions = (name: string) =>
+    page.getByRole("main").getByRole("button", { name: `Aksi untuk ${name}`, exact: true });
+  const projectRow = () =>
+    queryLocalD1<{ name: string; description: string | null; status: string }>(
+      `SELECT p.name, p.description, p.status FROM project p JOIN user u ON u.id = p.user_id WHERE u.email = '${email}'`,
+    );
+
+  await actions("Alur Kerja").click();
+  await page.getByRole("menuitem", { name: "Ubah project…" }).click();
+  const edit = page.getByRole("dialog", { name: "Ubah project" });
+  await edit.getByLabel("Nama project").fill("  Alur Kerja Baru ");
+  await edit.getByLabel(/Deskripsi/).fill("Uji kelola project");
+  await edit.getByRole("button", { name: "Simpan" }).click();
+  await expect(edit).toBeHidden();
+  await expect(active.getByRole("link")).toContainText("Alur Kerja Baru");
+  await expect
+    .poll(projectRow)
+    .toEqual([{ name: "Alur Kerja Baru", description: "Uji kelola project", status: "active" }]);
+
+  await actions("Alur Kerja Baru").click();
+  await page.getByRole("menuitem", { name: "Arsipkan" }).click();
+  await expect(page.getByRole("heading", { name: "Belum ada project" })).toBeVisible();
+  await page.getByRole("button", { name: "Batalkan" }).click(); // undo from the toast
+  await expect(active.getByRole("link")).toContainText("Alur Kerja Baru");
+  await expect.poll(() => projectRow()[0]?.status).toBe("active");
+
+  await actions("Alur Kerja Baru").click();
+  await page.getByRole("menuitem", { name: "Arsipkan" }).click();
+  await expect.poll(() => projectRow()[0]?.status).toBe("archived");
+  // Archived means read-only on the server too, not only hidden buttons.
+  const patchStatus = await page.evaluate(
+    async (projectKey) =>
+      (
+        await fetch(`/api/v1/projects/${projectKey}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: "Tidak boleh" }),
+        })
+      ).status,
+    key,
+  );
+  expect(patchStatus).toBe(409);
+
+  await page.getByRole("link", { name: "Diarsipkan", exact: true }).click();
+  const archivedList = page.getByRole("list", { name: "Daftar project yang diarsipkan" });
+  await archivedList.getByRole("button", { name: "Pulihkan" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Tidak ada project yang diarsipkan" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Aktif", exact: true }).click();
+  await expect(active.getByRole("link")).toContainText("Alur Kerja Baru");
+
+  await actions("Alur Kerja Baru").click();
+  await page.getByRole("menuitem", { name: "Arsipkan" }).click();
+  await page.getByRole("link", { name: "Diarsipkan", exact: true }).click();
+  await actions("Alur Kerja Baru").click();
+  await page.getByRole("menuitem", { name: "Hapus permanen…" }).click();
+  const removeProject = page.getByRole("dialog", { name: "Hapus project ini untuk selamanya?" });
+  const removeButton = removeProject.getByRole("button", { name: "Hapus permanen" });
+  const confirmName = removeProject.getByLabel("Ketik Alur Kerja Baru untuk konfirmasi");
+  await expect(removeButton).toBeDisabled();
+  await confirmName.fill("Alur Kerja");
+  await expect(removeButton).toBeDisabled();
+  await confirmName.fill("Alur Kerja Baru");
+  await removeButton.click();
+  await expect(removeProject).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: "Tidak ada project yang diarsipkan" }),
+  ).toBeVisible();
+  expect(projectRow()).toEqual([]);
+
+  // Command palette (RIZ-96): "Project baru" opens the same create dialog.
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("dialog", { name: "Palet perintah" });
+  await palette.getByRole("combobox").fill("project baru");
+  await page.keyboard.press("Enter");
+  await expect(palette).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "Buat project" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
   // Settings (RIZ-91): rename, then delete the account and everything in it.
   await page.goto("/settings");
   await expect(page.getByRole("heading", { level: 1, name: "Pengaturan" })).toBeVisible();
@@ -208,6 +331,7 @@ test("project, board, card panel, commit, timeline, documents and isolation", as
   // Only this user's rows: older runs may have left other users with the same project key.
   expect(queryLocalD1(`SELECT id FROM project WHERE user_id = '${userId}'`)).toHaveLength(0);
   expect(queryLocalD1(`SELECT id FROM session WHERE user_id = '${userId}'`)).toHaveLength(0);
+  expect(queryLocalD1(`SELECT hint FROM user_hint WHERE user_id = '${userId}'`)).toHaveLength(0);
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/login\?next=%2Fsettings$/);
 });

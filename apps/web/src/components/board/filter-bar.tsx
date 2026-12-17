@@ -4,12 +4,16 @@ import { Search, X } from "lucide-react";
 import type { BoardSearch } from "@/lib/board-search";
 import { strings } from "@/strings";
 import { Button } from "../ui/button";
+import { ariaKeyShortcuts } from "@/lib/shortcuts";
 import { Input } from "../ui/input";
 import { ColorDot } from "../ui/misc";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { Icon } from "@/components/ui/icon";
 
 const ALL = "all";
+
+/** The card search box, focused by the "/" shortcut (RIZ-97). */
+export const BOARD_SEARCH_ID = "board-search";
 
 export type BoardFilters = Pick<BoardSearch, "q" | "label" | "priority">;
 
@@ -54,8 +58,10 @@ export function FilterBar({
           className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
         />
         <Input
+          id={BOARD_SEARCH_ID}
           type="search"
           value={filters.q ?? ""}
+          aria-keyshortcuts={ariaKeyShortcuts("filter")}
           aria-label={strings.board.search}
           placeholder={strings.board.search}
           className="pl-8"

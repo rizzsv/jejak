@@ -1,4 +1,5 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import type { ProjectSort, ProjectStatus } from "@vaaleant/shared";
 import { api, unwrap } from "./api";
 import { authClient } from "./auth-client";
 
@@ -19,19 +20,24 @@ export const projectsQuery = queryOptions({
   staleTime: 60 * 1000,
 });
 
-/** Dashboard list (RIZ-95): 20 per page, newest commit first, "Muat lagi" for the next page. */
-export const projectPagesQuery = infiniteQueryOptions({
-  queryKey: ["projects", "active", "pages"],
-  queryFn: ({ pageParam }) =>
-    unwrap(
-      api.api.v1.projects.$get({
-        query: { status: "active", limit: "20", ...(pageParam ? { cursor: pageParam } : {}) },
-      }),
-    ),
-  initialPageParam: null as string | null,
-  getNextPageParam: (lastPage) => lastPage.nextCursor,
-  staleTime: 60 * 1000,
-});
+/**
+ * Dashboard list (RIZ-95): 20 per page in the chosen order, "Muat lagi" for the next page. Keyed
+ * under ["projects", status] so project mutations find and update every cached page.
+ */
+export function projectPagesQuery(status: ProjectStatus, sort: ProjectSort) {
+  return infiniteQueryOptions({
+    queryKey: ["projects", status, "pages", sort],
+    queryFn: ({ pageParam }) =>
+      unwrap(
+        api.api.v1.projects.$get({
+          query: { status, sort, limit: "20", ...(pageParam ? { cursor: pageParam } : {}) },
+        }),
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    staleTime: 60 * 1000,
+  });
+}
 
 export function projectQuery(key: string) {
   return queryOptions({
@@ -130,3 +136,10 @@ export function versionQuery(key: string, id: string, versionId: string) {
     staleTime: Infinity,
   });
 }
+
+/** The signed-in user's account, including which first-run hints they closed (RIZ-98). */
+export const accountQuery = queryOptions({
+  queryKey: ["account"],
+  queryFn: () => unwrap(api.api.v1.account.$get()),
+  staleTime: 5 * 60 * 1000,
+});

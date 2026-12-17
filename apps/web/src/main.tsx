@@ -38,6 +38,9 @@ const router = createRouter({
   // Loaders read from the query cache, so let TanStack Query decide freshness.
   defaultPreloadStaleTime: 0,
   scrollRestoration: true,
+  // Keyed by path, not by history entry: switching back to a tab (Board, Dokumen, Progress) returns
+  // to where it was scrolled, and opening a card (a search param) does not move the page (RIZ-93).
+  getScrollRestorationKey: (location) => location.pathname,
 });
 
 declare module "@tanstack/react-router" {

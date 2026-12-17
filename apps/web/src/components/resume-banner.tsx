@@ -40,7 +40,7 @@ export function ResumeBanner({ projectKey }: { projectKey: string }) {
           <Link
             to="/p/$projectKey/board"
             params={{ projectKey }}
-            search={(previous) => ({ ...previous, card: commit.card?.number })}
+            search={(previous) => ({ ...previous, new: undefined, card: commit.card?.number })}
             className="inline-flex min-w-0 items-baseline gap-1 text-sm text-primary hover:underline"
           >
             <span className="font-mono text-xs">

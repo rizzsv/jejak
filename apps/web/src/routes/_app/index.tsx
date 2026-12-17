@@ -1,67 +1,162 @@
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import type { Project } from "@vaaleant/shared";
-import { FolderOpen, Plus } from "lucide-react";
+import { projectSortSchema, projectStatusSchema } from "@vaaleant/shared";
+import type { Project, ProjectSort, ProjectStatus } from "@vaaleant/shared";
+import { Archive, ArchiveRestore, FolderOpen, Plus } from "lucide-react";
 import { useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
-import { CreateProjectDialog } from "@/components/create-project-dialog";
+import { z } from "zod";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState, errorMessage } from "@/components/error-state";
+import { ProjectActions } from "@/components/project-actions";
 import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { ColorDot, Skeleton } from "@/components/ui/misc";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useAppActions } from "@/lib/app-actions";
+import { cn } from "@/lib/cn";
 import { formatFullDate, formatRelativeDate, isStale } from "@/lib/format-date";
+import { useSetProjectStatus } from "@/lib/project-actions";
 import { projectPagesQuery } from "@/lib/queries";
 import { strings } from "@/strings";
-import { Icon } from "@/components/ui/icon";
 
 /*
- * Dashboard (RIZ-95): every active project in one dense list, most recent progress commit first,
- * so a project that has been left alone is easy to spot, with the next step of its last commit.
- * The In progress count, sort options and archived projects are not built (see UX_SPECIFICATION).
+ * Dashboard (RIZ-95, RIZ-94): every project in one dense list. Active projects come newest
+ * progress commit first by default (or by name, or last change), with the next step of their last
+ * commit and the number of cards in progress, so a project left alone is easy to spot. The
+ * "Diarsipkan" view lists archived projects with restore and permanent delete.
  */
+const dashboardSearchSchema = z.object({
+  view: projectStatusSchema.optional().catch(undefined),
+  sort: projectSortSchema.optional().catch(undefined),
+});
+
 export const Route = createFileRoute("/_app/")({
-  loader: ({ context }) =>
-    context.queryClient.infiniteQuery({ ...projectPagesQuery, staleTime: "static" }),
+  validateSearch: dashboardSearchSchema,
+  loaderDeps: ({ search }) => ({ view: search.view ?? "active", sort: search.sort ?? "recent" }),
+  loader: ({ context, deps }) =>
+    context.queryClient.infiniteQuery({
+      ...projectPagesQuery(deps.view, deps.sort),
+      staleTime: "static",
+    }),
   pendingComponent: DashboardSkeleton,
   errorComponent: DashboardError,
   component: Dashboard,
 });
 
 function Dashboard() {
+  const search = Route.useSearch();
+  const view: ProjectStatus = search.view ?? "active";
+  const sort: ProjectSort = search.sort ?? "recent";
+  const navigate = Route.useNavigate();
+  const { openCreateProject } = useAppActions();
   const { data, hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError } =
-    useSuspenseInfiniteQuery(projectPagesQuery);
+    useSuspenseInfiniteQuery(projectPagesQuery(view, sort));
   const projects = data.pages.flatMap((page) => page.items);
-  const [creating, setCreating] = useState(false);
-  const openCreate = () => {
-    setCreating(true);
-  };
-  const dialog = <CreateProjectDialog open={creating} onOpenChange={setCreating} />;
+  const archived = view === "archived";
 
-  if (projects.length === 0) {
-    return (
-      <>
-        <EmptyState
-          icon={FolderOpen}
-          title={strings.empty.noProjectsTitle}
-          body={strings.empty.noProjectsBody}
-          action={<Button onClick={openCreate}>{strings.dashboard.create}</Button>}
-        />
-        {dialog}
-      </>
-    );
-  }
+  const count = archived
+    ? strings.dashboard.archivedCount(projects.length, hasNextPage)
+    : strings.dashboard.count(projects.length, hasNextPage);
 
   return (
     <DashboardFrame
-      count={strings.dashboard.count(projects.length, hasNextPage)}
+      count={projects.length > 0 ? count : undefined}
       action={
-        <Button size="sm" className="ml-auto" onClick={openCreate}>
-          <Icon icon={Plus} />
-          {strings.dashboard.create}
-        </Button>
+        // An empty list offers "Buat project pertama" in its empty state instead.
+        archived || projects.length === 0 ? null : (
+          <Button size="sm" className="ml-auto" onClick={openCreateProject}>
+            <Icon icon={Plus} />
+            {strings.dashboard.create}
+          </Button>
+        )
       }
     >
-      <ProjectRows projects={projects} />
+      <div className="flex flex-wrap items-center gap-3">
+        <nav aria-label={strings.dashboard.views} className="flex gap-4 border-b border-border">
+          {(["active", "archived"] as const).map((option) => (
+            <Link
+              key={option}
+              to="/"
+              search={(previous) => ({
+                ...previous,
+                view: option === "active" ? undefined : option,
+              })}
+              aria-current={view === option ? "page" : undefined}
+              className={cn(
+                "-mb-px flex h-control tap-target items-center border-b-2 text-base transition-fast",
+                view === option
+                  ? "border-primary font-medium text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {option === "active" ? strings.dashboard.active : strings.dashboard.archived}
+            </Link>
+          ))}
+        </nav>
+        {projects.length > 1 || sort !== "recent" ? (
+          <div className="ml-auto flex items-center gap-2">
+            <span id="dashboard-sort" className="text-sm text-muted-foreground max-sm:sr-only">
+              {strings.dashboard.sort}
+            </span>
+            <Select
+              value={sort}
+              onValueChange={(value) => {
+                const parsed = projectSortSchema.safeParse(value);
+                if (!parsed.success) return;
+                void navigate({
+                  search: (previous) => ({
+                    ...previous,
+                    sort: parsed.data === "recent" ? undefined : parsed.data,
+                  }),
+                  replace: true,
+                });
+              }}
+            >
+              <SelectTrigger className="w-auto" aria-labelledby="dashboard-sort">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {projectSortSchema.options.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {strings.dashboard.sortOptions[option]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
+      </div>
+
+      {projects.length === 0 ? (
+        archived ? (
+          <EmptyState
+            icon={Archive}
+            title={strings.dashboard.noArchivedTitle}
+            body={strings.dashboard.noArchivedBody}
+          />
+        ) : (
+          <EmptyState
+            icon={FolderOpen}
+            title={strings.empty.noProjectsTitle}
+            body={strings.empty.noProjectsBody}
+            action={<Button onClick={openCreateProject}>{strings.dashboard.createFirst}</Button>}
+          />
+        )
+      ) : (
+        <ProjectRows
+          projects={projects}
+          label={
+            archived ? strings.dashboard.archivedListLabel : strings.dashboard.listLabelBy[sort]
+          }
+        />
+      )}
       {isFetchNextPageError ? (
         <p role="alert" className="text-sm text-destructive">
           {strings.dashboard.loadMoreError}
@@ -77,7 +172,6 @@ function Dashboard() {
           {strings.dashboard.loadMore}
         </Button>
       ) : null}
-      {dialog}
     </DashboardFrame>
   );
 }
@@ -87,7 +181,7 @@ function DashboardFrame({
   action,
   children,
 }: {
-  count?: string;
+  count?: string | undefined;
   action?: ReactNode;
   children: ReactNode;
 }) {
@@ -107,9 +201,10 @@ const MOVE_KEYS = ["ArrowDown", "ArrowUp", "Home", "End"];
 
 /**
  * One row per project. Arrow keys, Home and End move between rows and Enter opens one (RIZ-95).
- * Only the current row is in the tab order (roving tabindex), so Tab leaves the list in one step.
+ * Only the current row's link and its buttons are in the tab order (roving tabindex), so Tab
+ * leaves the list quickly.
  */
-function ProjectRows({ projects }: { projects: Project[] }) {
+function ProjectRows({ projects, label }: { projects: Project[]; label: string }) {
   const [active, setActive] = useState(0);
   const current = Math.min(active, projects.length - 1);
 
@@ -125,16 +220,22 @@ function ProjectRows({ projects }: { projects: Project[] }) {
           : event.key === "ArrowDown"
             ? Math.min(current + 1, last)
             : Math.max(current - 1, 0);
-    event.currentTarget.closest("ul")?.querySelectorAll<HTMLAnchorElement>("a")[next]?.focus();
+    const rows = event.currentTarget
+      .closest("ul")
+      ?.querySelectorAll<HTMLAnchorElement>("a[data-project-row]");
+    rows?.[next]?.focus();
   };
 
   return (
     <ul
-      aria-label={strings.dashboard.listLabel}
+      aria-label={label}
       className="flex flex-col divide-y divide-border rounded-md border border-border"
     >
       {projects.map((project, index) => (
-        <li key={project.id}>
+        <li
+          key={project.id}
+          className="flex items-center gap-1 pr-2 transition-fast hover:bg-muted"
+        >
           <ProjectRow
             project={project}
             tabIndex={index === current ? 0 : -1}
@@ -143,9 +244,35 @@ function ProjectRows({ projects }: { projects: Project[] }) {
               setActive(index);
             }}
           />
+          {project.status === "archived" ? (
+            <RestoreButton project={project} tabIndex={index === current ? 0 : -1} />
+          ) : null}
+          <ProjectActions
+            project={project}
+            className="size-control-sm shrink-0"
+            tabIndex={index === current ? 0 : -1}
+          />
         </li>
       ))}
     </ul>
+  );
+}
+
+function RestoreButton({ project, tabIndex }: { project: Project; tabIndex: number }) {
+  const setStatus = useSetProjectStatus();
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      className="shrink-0"
+      tabIndex={tabIndex}
+      onClick={() => {
+        setStatus.mutate({ project, status: "active" });
+      }}
+    >
+      <Icon icon={ArchiveRestore} />
+      <span className="max-sm:sr-only">{strings.projectActions.restore}</span>
+    </Button>
   );
 }
 
@@ -160,8 +287,9 @@ function ProjectRow({
   onKeyDown: (event: KeyboardEvent<HTMLAnchorElement>) => void;
   onFocus: () => void;
 }) {
+  const archived = project.status === "archived";
   // A project with no commit yet is measured from its creation date.
-  const stale = isStale(project.lastCommitAt ?? project.createdAt);
+  const stale = !archived && isStale(project.lastCommitAt ?? project.createdAt);
 
   return (
     <Link
@@ -170,34 +298,49 @@ function ProjectRow({
       tabIndex={tabIndex}
       onKeyDown={onKeyDown}
       onFocus={onFocus}
-      className="flex tap-target min-h-control items-center gap-3 px-3 py-2 transition-fast hover:bg-muted"
+      data-project-row=""
+      className="flex tap-target min-h-control min-w-0 flex-1 items-center gap-3 py-2 pl-3"
     >
       <ColorDot color={project.color} />
-      <span className="flex min-w-0 flex-1 flex-col gap-x-3 md:flex-row md:items-baseline">
+      <span className="flex min-w-0 flex-1 flex-col gap-x-3 lg:flex-row lg:items-baseline">
         <span className="flex min-w-0 flex-col">
           <span className="flex min-w-0 items-baseline gap-2">
             <span className="truncate text-base font-medium">{project.name}</span>
             <span className="font-mono text-xs text-muted-foreground">{project.key}</span>
           </span>
-          {project.lastNextStep ? (
+          {!archived && project.lastNextStep ? (
             <span className="truncate text-sm text-muted-foreground">
               {strings.dashboard.nextStep(project.lastNextStep)}
             </span>
           ) : null}
         </span>
-        <span className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground md:ml-auto md:shrink-0">
-          {stale ? (
-            <>
-              <span>{strings.dashboard.stale}</span>
-              <span aria-hidden="true">·</span>
-            </>
-          ) : null}
-          {project.lastCommitAt ? (
-            <time dateTime={project.lastCommitAt} title={formatFullDate(project.lastCommitAt)}>
-              {strings.dashboard.lastCommit(formatRelativeDate(project.lastCommitAt))}
+        <span className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground lg:ml-auto lg:shrink-0">
+          {archived ? (
+            <time dateTime={project.updatedAt} title={formatFullDate(project.updatedAt)}>
+              {strings.dashboard.archivedOn(formatRelativeDate(project.updatedAt))}
             </time>
           ) : (
-            <span>{strings.dashboard.noCommit}</span>
+            <>
+              {project.inProgressCount > 0 ? (
+                <>
+                  <span>{strings.dashboard.inProgress(project.inProgressCount)}</span>
+                  <span aria-hidden="true">·</span>
+                </>
+              ) : null}
+              {stale ? (
+                <>
+                  <span>{strings.dashboard.stale}</span>
+                  <span aria-hidden="true">·</span>
+                </>
+              ) : null}
+              {project.lastCommitAt ? (
+                <time dateTime={project.lastCommitAt} title={formatFullDate(project.lastCommitAt)}>
+                  {strings.dashboard.lastCommit(formatRelativeDate(project.lastCommitAt))}
+                </time>
+              ) : (
+                <span>{strings.dashboard.noCommit}</span>
+              )}
+            </>
           )}
         </span>
       </span>

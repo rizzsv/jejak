@@ -20,11 +20,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
-import { Avatar, ColorDot, Kbd, Skeleton, Tooltip } from "./ui/misc";
+import { ariaKeyShortcuts } from "@/lib/shortcuts";
+import { ShortcutKeys } from "./command-menu";
+import { ProjectActions } from "./project-actions";
+import { Avatar, ColorDot, Skeleton, Tooltip } from "./ui/misc";
 import { Icon } from "@/components/ui/icon";
-
-const isApple = /Mac|iPhone|iPad/.test(navigator.userAgent);
-const shortcutLabel = isApple ? "⌘K" : "Ctrl K";
 
 interface SidebarProps {
   collapsed: boolean;
@@ -47,14 +47,21 @@ export function AppSidebar({
       >
         {collapsed ? null : <span className="text-lg font-semibold">{strings.app.name}</span>}
         {onToggleCollapsed ? (
-          <Tooltip content={collapsed ? strings.nav.expandSidebar : strings.nav.collapseSidebar}>
+          <Tooltip
+            content={
+              <span className="flex items-center gap-2">
+                {collapsed ? strings.nav.expandSidebar : strings.nav.collapseSidebar}
+                <ShortcutKeys id="sidebar" className="flex items-center gap-1 text-background" />
+              </span>
+            }
+          >
             <Button
               variant="ghost"
               size="icon"
               className={collapsed ? undefined : "ml-auto"}
               onClick={onToggleCollapsed}
               aria-label={collapsed ? strings.nav.expandSidebar : strings.nav.collapseSidebar}
-              aria-keyshortcuts="["
+              aria-keyshortcuts={ariaKeyShortcuts("sidebar")}
             >
               <Icon icon={PanelLeft} />
             </Button>
@@ -68,13 +75,13 @@ export function AppSidebar({
         className={cn("text-muted-foreground", collapsed ? "self-center" : "justify-start")}
         onClick={onOpenPalette}
         aria-label={strings.nav.searchLabel}
-        aria-keyshortcuts="Control+K Meta+K"
+        aria-keyshortcuts={ariaKeyShortcuts("palette")}
       >
         <Icon icon={Search} />
         {collapsed ? null : (
           <>
             <span className="truncate">{strings.nav.search}</span>
-            <Kbd className="ml-auto coarse:hidden">{shortcutLabel}</Kbd>
+            <ShortcutKeys id="palette" className="ml-auto flex items-center gap-1 coarse:hidden" />
           </>
         )}
       </Button>
@@ -83,6 +90,8 @@ export function AppSidebar({
         <AllProjectsLink collapsed={collapsed} onNavigate={onNavigate} />
         <ProjectList collapsed={collapsed} onNavigate={onNavigate} />
       </nav>
+
+      <SettingsLink collapsed={collapsed} onNavigate={onNavigate} />
 
       <UserMenu collapsed={collapsed} />
     </div>
@@ -113,6 +122,28 @@ function AllProjectsLink({
     </Link>
   );
   return collapsed ? <Tooltip content={strings.nav.allProjects}>{link}</Tooltip> : link;
+}
+
+/** Settings (RIZ-91, RIZ-93), also in the user menu. */
+function SettingsLink({
+  collapsed,
+  onNavigate,
+}: {
+  collapsed: boolean;
+  onNavigate?: (() => void) | undefined;
+}) {
+  const link = (
+    <Link
+      to="/settings"
+      onClick={onNavigate}
+      aria-label={collapsed ? strings.nav.settings : undefined}
+      className={cn(navLinkClass, collapsed && "justify-center")}
+    >
+      <Icon icon={Settings} />
+      {collapsed ? null : <span className="truncate">{strings.nav.settings}</span>}
+    </Link>
+  );
+  return collapsed ? <Tooltip content={strings.nav.settings}>{link}</Tooltip> : link;
 }
 
 function ProjectList({
@@ -161,7 +192,10 @@ function ProjectList({
               params={{ projectKey: project.key }}
               onClick={onNavigate}
               aria-label={collapsed ? `${project.name} (${project.key})` : undefined}
-              className={cn(navLinkClass, collapsed && "justify-center")}
+              className={cn(
+                navLinkClass,
+                collapsed ? "justify-center" : "min-w-0 flex-1 pr-8 coarse:pr-12",
+              )}
               activeOptions={{ exact: false }}
             >
               <ColorDot color={project.color} />
@@ -173,9 +207,22 @@ function ProjectList({
               )}
             </Link>
           );
+          if (collapsed) {
+            return (
+              <li key={project.id}>
+                <Tooltip content={project.name}>{link}</Tooltip>
+              </li>
+            );
+          }
+          // The "…" menu sits over the row's right edge: shown on hover or keyboard focus with a
+          // fine pointer, always on touch screens (RIZ-94).
           return (
-            <li key={project.id}>
-              {collapsed ? <Tooltip content={project.name}>{link}</Tooltip> : link}
+            <li key={project.id} className="group relative flex items-center">
+              {link}
+              <ProjectActions
+                project={project}
+                className="absolute right-0 size-control-sm opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 coarse:opacity-100"
+              />
             </li>
           );
         })}

@@ -3,7 +3,7 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { createDocumentInputSchema, documentTypeSchema } from "@vaaleant/shared";
 import type { DocumentSummary, DocumentType } from "@vaaleant/shared";
 import { FileText, Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { SyntheticEvent } from "react";
 import { z } from "zod";
 import { EmptyState } from "@/components/empty-state";
@@ -28,7 +28,11 @@ import { Icon } from "@/components/ui/icon";
  * URL search param so it survives reloads and the back button.
  */
 export const Route = createFileRoute("/_app/p/$projectKey/docs/")({
-  validateSearch: z.object({ type: documentTypeSchema.optional().catch(undefined) }),
+  validateSearch: z.object({
+    type: documentTypeSchema.optional().catch(undefined),
+    /** "document" opens the create dialog once, from the palette (RIZ-96). */
+    new: z.literal("document").optional().catch(undefined),
+  }),
   loader: ({ context, params }) =>
     context.queryClient.query({ ...documentsQuery(params.projectKey), staleTime: "static" }),
   pendingComponent: ListSkeleton,
@@ -47,6 +51,12 @@ function DocumentList() {
   const items = data.items.filter((doc) => doc.type === type);
   const canWrite = project.status === "active";
   const typeName = strings.documents.types[type];
+
+  useEffect(() => {
+    if (search.new !== "document") return;
+    if (canWrite) setCreating(true);
+    void navigate({ search: (previous) => ({ ...previous, new: undefined }), replace: true });
+  }, [search.new, canWrite, navigate]);
 
   return (
     <div className="flex w-full max-w-4xl flex-col gap-4 px-4 py-6 md:px-6">

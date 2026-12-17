@@ -1,13 +1,17 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { createProjectInputSchema, suggestProjectKey, tagColorSchema } from "@vaaleant/shared";
+import {
+  createProjectInputSchema,
+  PROJECT_DESCRIPTION_MAX,
+  PROJECT_NAME_MAX,
+  suggestProjectKey,
+} from "@vaaleant/shared";
 import type { TagColor } from "@vaaleant/shared";
 import { useState } from "react";
 import type { SyntheticEvent } from "react";
 import { api, unwrap } from "@/lib/api";
 import { apiFieldErrors, zodFieldErrors } from "@/lib/form-errors";
 import type { FieldErrors } from "@/lib/form-errors";
-import { cn } from "@/lib/cn";
 import { strings } from "@/strings";
 import { errorMessage } from "./error-state";
 import { Alert } from "./ui/alert";
@@ -15,11 +19,13 @@ import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 import { Field } from "./ui/field";
 import { Input } from "./ui/input";
-import { ColorDot } from "./ui/misc";
+import { Textarea } from "./ui/textarea";
+import { ProjectColorPicker } from "./project-color-picker";
 
 /**
- * New project (RIZ-92): name, key (suggested from the name until edited) and color. The API adds
- * the five default columns; the user lands on the new board.
+ * New project (RIZ-92, RIZ-94): name, key (suggested from the name until edited), description and
+ * color, validated with the same schema as the API. The API adds the five default columns; the
+ * user lands on the new board.
  */
 export function CreateProjectDialog({
   open,
@@ -33,6 +39,7 @@ export function CreateProjectDialog({
   const [name, setName] = useState("");
   const [key, setKey] = useState("");
   const [keyEdited, setKeyEdited] = useState(false);
+  const [description, setDescription] = useState("");
   const [color, setColor] = useState<TagColor>("slate");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -41,6 +48,7 @@ export function CreateProjectDialog({
     setName("");
     setKey("");
     setKeyEdited(false);
+    setDescription("");
     setColor("slate");
     setErrors({});
     setFailure(null);
@@ -69,6 +77,7 @@ export function CreateProjectDialog({
     const parsed = createProjectInputSchema.safeParse({
       name,
       color,
+      description,
       ...(key.trim() ? { key: key.trim() } : {}),
     });
     if (!parsed.success) {
@@ -97,7 +106,7 @@ export function CreateProjectDialog({
               <Input
                 {...control}
                 value={name}
-                maxLength={80}
+                maxLength={PROJECT_NAME_MAX}
                 autoComplete="off"
                 placeholder={strings.createProject.namePlaceholder}
                 onChange={(event) => {
@@ -117,7 +126,7 @@ export function CreateProjectDialog({
               <Input
                 {...control}
                 value={key}
-                maxLength={10}
+                maxLength={5}
                 autoComplete="off"
                 autoCapitalize="characters"
                 spellCheck={false}
@@ -130,33 +139,28 @@ export function CreateProjectDialog({
               />
             )}
           </Field>
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-medium">{strings.createProject.color}</legend>
-            <div className="flex flex-wrap gap-1">
-              {tagColorSchema.options.map((option) => (
-                <label
-                  key={option}
-                  className={cn(
-                    "inline-flex size-control-sm tap-target cursor-pointer items-center justify-center rounded-md border transition-fast has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
-                    color === option ? "border-foreground" : "border-transparent hover:bg-muted",
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="project-color"
-                    value={option}
-                    checked={color === option}
-                    onChange={() => {
-                      setColor(option);
-                    }}
-                    className="sr-only"
-                    aria-label={strings.colors[option]}
-                  />
-                  <ColorDot color={option} className="size-4" />
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <Field
+            label={strings.createProject.projectDescription}
+            optional={strings.common.optional}
+            error={errors.description}
+          >
+            {(control) => (
+              <Textarea
+                {...control}
+                value={description}
+                rows={2}
+                maxLength={PROJECT_DESCRIPTION_MAX}
+                placeholder={strings.createProject.projectDescriptionPlaceholder}
+                onChange={(event) => {
+                  setDescription(event.target.value);
+                  if (errors.description) {
+                    setErrors((current) => ({ ...current, description: undefined }));
+                  }
+                }}
+              />
+            )}
+          </Field>
+          <ProjectColorPicker name="create-project-color" value={color} onChange={setColor} />
           {failure ? (
             <Alert variant="destructive" role="alert">
               <p>{failure}</p>

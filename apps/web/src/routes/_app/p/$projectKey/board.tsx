@@ -4,7 +4,12 @@ import { SearchX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BoardView } from "@/components/board/board-view";
 import { CardPanel } from "@/components/board/card-panel";
-import { FilterBar, hasFilters, matchesFilters } from "@/components/board/filter-bar";
+import {
+  BOARD_SEARCH_ID,
+  FilterBar,
+  hasFilters,
+  matchesFilters,
+} from "@/components/board/filter-bar";
 import type { BoardFilters } from "@/components/board/filter-bar";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState, errorMessage } from "@/components/error-state";
@@ -14,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { boardSearchSchema } from "@/lib/board-search";
 import { boardQuery, projectQuery } from "@/lib/queries";
-import { isTypingTarget } from "@/lib/typing-target";
+import { useShortcut } from "@/lib/shortcuts";
 import { strings } from "@/strings";
 
 /*
@@ -57,24 +62,25 @@ function BoardPage() {
     });
   };
 
-  // "C" opens "Tambah card" in the first column (RIZ-100), like the shortcut list says.
+  // "C" opens "Tambah card" in the first column (RIZ-100, RIZ-97); "/" jumps to the card search.
+  const firstColumnId = board.columns[0]?.id;
+  useShortcut(
+    "newCard",
+    () => {
+      if (firstColumnId) setAddingColumnId(firstColumnId);
+    },
+    !readOnly,
+  );
+  useShortcut("filter", () => {
+    document.getElementById(BOARD_SEARCH_ID)?.focus();
+  });
+
+  // The palette's "Card baru" lands here with ?new=card: open the form once, then drop the param.
   useEffect(() => {
-    if (readOnly) return undefined;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "c" || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) {
-        return;
-      }
-      if (isTypingTarget(event.target) || document.querySelector("[role=dialog]")) return;
-      const first = board.columns[0];
-      if (!first) return;
-      event.preventDefault();
-      setAddingColumnId(first.id);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [board.columns, readOnly]);
+    if (search.new !== "card") return;
+    if (!readOnly && firstColumnId) setAddingColumnId(firstColumnId);
+    void navigate({ search: (previous) => ({ ...previous, new: undefined }), replace: true });
+  }, [search.new, readOnly, firstColumnId, navigate]);
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-4 pt-4">

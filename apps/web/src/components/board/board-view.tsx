@@ -68,6 +68,7 @@ export function BoardView({
     () => new Map<string, Label>(board.labels.map((label) => [label.id, label])),
     [board],
   );
+  const firstRun = !readOnly && board.cards.length === 0;
   const columnName = (id: string) => board.columns.find((column) => column.id === id)?.name ?? "";
   const cardName = (id: string | number) => {
     const card = cardsById.get(String(id));
@@ -207,11 +208,12 @@ export function BoardView({
       }}
     >
       <div
+        data-scroll-restoration-id="board-columns"
         className="relative flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 md:snap-none md:px-6"
         aria-label={strings.board.label}
         role="region"
       >
-        {board.columns.map((column) => {
+        {board.columns.map((column, index) => {
           const ids = (items[column.id] ?? []).filter((id) => {
             const card = cardsById.get(id);
             return card !== undefined && (!filtering || matchesFilters(card, filters, projectKey));
@@ -236,7 +238,15 @@ export function BoardView({
               })}
               {ids.length === 0 && !filtering ? (
                 <p className="px-1 py-2 text-sm text-muted-foreground">
-                  {strings.board.emptyColumn}
+                  {firstRun && index === 0 ? (
+                    // First-run hint (RIZ-98): only while the whole board is empty.
+                    <>
+                      <span className="coarse:hidden">{strings.hints.boardAddCard}</span>
+                      <span className="hidden coarse:inline">{strings.board.emptyColumn}</span>
+                    </>
+                  ) : (
+                    strings.board.emptyColumn
+                  )}
                 </p>
               ) : null}
               {readOnly ? null : (
