@@ -115,13 +115,16 @@ runs ESLint and Prettier on staged files.
   against a real D1 with the real migrations. They sign in through the real magic-link flow and
   cover: session cookie flags, single-use and 15-minute links, per-email and per-IP rate limits
   with `Retry-After`, CSRF origin check, 404 (not 403) for another user's project, pagination,
-  validation errors, config validation, security headers, cascades, CHECK constraints and index use.
+  validation errors, config validation, security headers, cascades, CHECK constraints, index use,
+  project edit, archive, restore and delete (with its R2 files), sort cursors and dismissed hints.
 - `packages/shared`, `packages/db`: unit tests for schemas and id generation.
-- `apps/web`: unit tests for the magic-link form, safe redirect paths and date formatting.
+- `apps/web`: unit tests for the magic-link form, safe redirect paths, date formatting, the
+  keyboard shortcut matcher and the command registry.
 - `apps/web/e2e`: Playwright against the real local stack (`wrangler dev` + Vite), desktop
   Chromium and mobile WebKit (iPhone 13). Covers the guarded-route redirect, magic-link sign-in
-  back to the requested page, single-use links, the not-found project page, the dashboard list and
-  its keyboard navigation, reduced motion, the theme script and the `/design` page. Global setup
+  back to the requested page, single-use links, the not-found project page, the dashboard list, its
+  sort, archived view and keyboard navigation, project edit, archive, restore and delete, shortcuts,
+  first-run hints, reduced motion, the theme script and the `/design` page. Global setup
   migrates and seeds the local D1 for the test users and clears the auth rate-limit tables; the
   test reads the magic-link token from the local D1 instead of email. Magic-link verification is
   rate limited (10 per minute per IP) in every environment, so each spec signs in once.

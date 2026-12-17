@@ -47,47 +47,60 @@ behavior the backend will support in that milestone; they are not built yet.
 | Error       | Empty or invalid email: message under the field, focus back to it. Rate limited: wait time, resend disabled with countdown. Network: "Link belum terkirim…". Expired or used link: banner "Link masuk sudah kedaluwarsa atau sudah dipakai…". GitHub failed: banner with email alternative. GitHub not configured: explained under the button |
 | Success     | "Cek email kamu": 15 minutes, single use, "Kirim ulang" after 30s, "Pakai email lain"                                                                                                                                                                                                                                                         |
 
-## Dashboard `/` (Built in part, RIZ-95)
+## Dashboard `/` (Built, RIZ-95, RIZ-94)
 
-| Aspect      | Spec                                                                                                                     |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Entry       | After sign-in, logo/home, "Kembali ke project" from not-found                                                            |
-| Auth        | Required                                                                                                                 |
-| Actions     | Open a project; "Buat project" (RIZ-94); show archived (RIZ-94)                                                          |
-| Response    | Rows sorted by last commit (newest first): color dot, name, key, last commit relative date, next step of the last commit |
-| Destination | `/p/KEY/board`                                                                                                           |
-| Loading     | Five skeleton rows                                                                                                       |
-| Empty       | "Belum ada project" + one sentence + "Buat project"                                                                      |
-| Error       | Error state with "Coba lagi"                                                                                             |
-| Success     | n/a (read-only list)                                                                                                     |
+| Aspect      | Spec                                                                                                                                                          |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entry       | After sign-in, "Semua project" in the sidebar, the palette, "Kembali ke project" from not-found                                                               |
+| Auth        | Required                                                                                                                                                      |
+| Actions     | Open a project; "Buat project"; "…" menu per row (edit, archive; restore, permanent delete when archived); view Aktif / Diarsipkan; sort                      |
+| Response    | Rows: color dot, name, key, next step of the last commit, cards In progress, "Lama tidak disentuh", last commit relative date with the full date as a tooltip |
+| Destination | `/p/KEY/board`                                                                                                                                                |
+| Loading     | Five skeleton rows                                                                                                                                            |
+| Empty       | Active: "Belum ada project" + one sentence + "Buat project pertama". Archived: "Tidak ada project yang diarsipkan" + one sentence                             |
+| Error       | Error state with "Coba lagi"; a failed next page shows an inline message and keeps "Muat lagi"                                                                |
+| Success     | Archive and restore: toast, with "Batalkan" after archive. Edit: the change shows at once, rolled back with a toast if the server refuses. Delete: toast      |
 
-Built (`apps/web/src/routes/_app/index.tsx`, e2e `dashboard.spec.ts`):
+Built (`apps/web/src/routes/_app/index.tsx`, e2e `dashboard.spec.ts` and `workflow.spec.ts`):
 
-- Active projects, 20 per page with "Muat lagi", in the API order (last commit, newest first).
-- Row: color dot, name, key (mono), "Commit <relative date>" with the full date as a tooltip, or
-  "Belum ada commit". Rows are 36px (44px on touch); on phones the date moves to a second line.
-- "Lama tidak disentuh" in secondary text when the last commit (or, with no commit, the creation
-  date) is more than 14 days old. Not a badge, not red.
-- Keyboard: one row in the tab order; ↑ ↓ Home End move, Enter opens the board.
-- Reached from "Semua project" in the sidebar and the command palette; sign-in lands here.
-- "Berikutnya: …" under the row: next step of the last commit.
-- "Buat project" in the header and in the empty state opens the create dialog (name, key
-  suggested from the name, color, description); a new project gets five default columns.
-- Loading skeleton of five rows, error state with "Coba lagi".
-
-Not built yet: archived projects list (RIZ-94), number of cards In progress, sort by name or last
-change.
+- 20 projects per page with "Muat lagi". Sort "Commit terakhir" (default), "Nama", "Terakhir
+  diubah", kept in the URL (`?sort=`); the sort control shows once there are two projects.
+- "Aktif" and "Diarsipkan" views as links (`?view=archived`). Archived rows show "Diarsipkan
+  <relative date>", a "Pulihkan" button and the menu with "Hapus permanen…".
+- Row: "n in progress" counts the cards in the In progress column (DECISIONS #81); hidden at 0.
+- "Lama tidak disentuh" in secondary text after 14 days without a commit (or since creation).
+  Not a badge, not red.
+- Keyboard: one row (its link and its buttons) in the tab order; ↑ ↓ Home End move, Enter opens
+  the board.
+- "Buat project" in the header opens the create dialog (name, key suggested from the name and
+  editable, description, color). After creating, the app goes to the new board.
+- Permanent delete asks for the project name typed exactly and waits for the server; a failure
+  stays in the dialog. Only archived projects can be deleted (DECISIONS #83).
 
 ## Project header and tabs `/p/:key` (Built)
 
-| Aspect    | Spec                                                                                                                                            |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Entry     | Sidebar, drawer, palette, URL. `/p/KEY` redirects to `/p/KEY/board`                                                                             |
-| Auth      | Required; ownership checked by the API                                                                                                          |
-| Shows     | Color dot, name (h1), key (mono), "Diarsipkan" badge, last commit relative date or "Belum ada commit progress", tabs Board / Dokumen / Progress |
-| Loading   | Header skeleton (title, metadata, tabs)                                                                                                         |
-| Not found | Invalid key format, missing or another user's project: "Project tidak ditemukan" + "Kembali ke project"                                         |
-| Error     | Error state with "Coba lagi" (re-runs the loader)                                                                                               |
+| Aspect    | Spec                                                                                                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Entry     | Sidebar, drawer, palette, G then B / D / P, URL. `/p/KEY` redirects to `/p/KEY/board`                                                                                    |
+| Auth      | Required; ownership checked by the API                                                                                                                                   |
+| Shows     | Color dot, name (h1), key (mono), description, "Diarsipkan" badge, last commit relative date or "Belum ada commit progress", "Commit progress" (Shift+C), "…" menu, tabs |
+| Archived  | Read-only: no commit button, "Pulihkan" in the header; the API refuses writes (409)                                                                                      |
+| Loading   | Header skeleton (title, metadata, tabs)                                                                                                                                  |
+| Not found | Invalid key format, missing or another user's project: "Project tidak ditemukan" + "Kembali ke project"                                                                  |
+| Error     | Error state with "Coba lagi" (re-runs the loader)                                                                                                                        |
+
+Switching tabs is client-side and each tab keeps its own scroll position (DECISIONS #88).
+
+## First run (RIZ-98)
+
+- No projects: the dashboard's empty state, one sentence and "Buat project pertama". No tour, no
+  illustration.
+- New project: the board with five columns; on a keyboard device the empty Backlog says "Tekan C
+  untuk menambah card." It goes away with the first card.
+- First card and no commit yet: one line under the project header about "Commit progress", with
+  a close button. Once closed it never shows again for that user, on any device (DECISIONS #85).
+- Not verified: that a new user reaches a first commit without help. RIZ-98 asks for a test with
+  three people, which only the owner can run.
 
 ## Board tab (Built in Phase 2, `board.tsx`, e2e `workflow.spec.ts`)
 
@@ -159,10 +172,11 @@ Route `/settings`, opened from the user menu. One column of bordered sections:
 
 ## Global elements (Built)
 
-| Element          | Spec                                                                                                                                                                                                                   |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sidebar          | Projects (active ones), search button opening the palette, user menu (Settings, theme, version, sign out). Loading: skeleton rows. Error: "Daftar project gagal dimuat." with retry. Empty: "Belum ada project aktif." |
-| Mobile top bar   | Menu button (44px) opening the drawer, app name                                                                                                                                                                        |
-| Command palette  | Ctrl/Cmd+K. Groups: projects, tabs of the current project, theme. Empty result: "Tidak ada yang cocok."                                                                                                                |
-| Page not found   | Unknown URL: "Halaman tidak ditemukan" + "Ke beranda"                                                                                                                                                                  |
-| Unexpected error | "Ada yang tidak beres" + retry                                                                                                                                                                                         |
+| Element          | Spec                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Sidebar          | "Semua project", projects (active ones, with a "…" menu on hover or focus, always on touch), "Cari…" with Ctrl/Cmd K opening the palette (RIZ-93 names it "Cari atau jalankan perintah", which does not fit the 240px sidebar next to the shortcut; the full wording is its accessible name and the palette placeholder), Pengaturan, user menu (Settings, theme, version, sign out). Collapses with [ and remembers it. Loading: skeleton rows. Error: "Daftar project gagal dimuat." with retry. Empty: "Belum ada project aktif." |
+| Mobile top bar   | Menu button (44px) opening the drawer, app name                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Command palette  | Ctrl/Cmd+K, also in fields. Commands come from a registry (DECISIONS #87): "Project ini: <name>" first (commit, card, document, tabs, edit, archive or restore), then Navigasi (projects by name or key, all projects, settings), Buat (project), Tampilan (theme, sidebar, shortcuts). Shortcuts shown next to commands. Empty result: "Tidak ada yang cocok."                                                                                                                                                                      |
+| Shortcuts        | One registry (DECISIONS #86): Ctrl/Cmd+K palette, ? list, [ sidebar, G then B / D / P tabs, Shift+C commit, C card, / board search, Esc closes. Single keys never fire while typing or with a dialog open. The ? dialog, tooltips and `aria-keyshortcuts` read the same list                                                                                                                                                                                                                                                         |
+| Page not found   | Unknown URL: "Halaman tidak ditemukan" + "Ke beranda"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Unexpected error | "Ada yang tidak beres" + retry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |

@@ -169,6 +169,28 @@ Sign-in now also offers Google (`/api/auth/sign-in/social` with `provider: "goog
 `/api/auth/revoke-sessions` signs out everywhere. Every `/api/v1` write is limited to 120 per
 minute per user (429 `rate_limited` with `Retry-After`, DECISIONS #75).
 
+### Routes added in Phase 4
+
+Project management under `/api/v1/projects` (session required, every query filtered on the
+session's user; another user's project is 404). Projects are addressed by key (DECISIONS #80).
+
+| Method | Path            | Input                                                                                               | Output                                                                                                             | Errors                                                             |
+| ------ | --------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| GET    | `/`             | `status?` `active\|archived`, `sort?` `recent\|name\|updated` (default recent), `limit?`, `cursor?` | `{ items, nextCursor }`; items include `inProgressCount` and `updatedAt`                                           | 400 (`fields.cursor` when the cursor belongs to another sort), 401 |
+| POST   | `/`             | `{ name, key?, color, description? }` (description trimmed, at most 500, empty is null)             | 201 project with five default columns                                                                              | 400, 401, 409 duplicate key, 429                                   |
+| PATCH  | `/:key`         | `{ name?, description?, color? }`, at least one; key, status and unknown fields are dropped         | the updated project                                                                                                | 400, 401, 404, 409 when archived, 429                              |
+| POST   | `/:key/archive` |                                                                                                     | the project (idempotent)                                                                                           | 401, 404, 429                                                      |
+| POST   | `/:key/restore` |                                                                                                     | the project (idempotent)                                                                                           | 401, 404, 429                                                      |
+| DELETE | `/:key`         |                                                                                                     | 204; R2 files under `u/<userId>/p/<projectId>/` first, then the row and every child row by cascade (DECISIONS #83) | 401, 404, 409 when not archived, 429                               |
+
+Under `/api/v1/account`: `GET /` now includes `dismissedHints`, and `PUT /hints/:hint` (only
+`commit-progress`) stores a dismissed first-run hint for the session's user: 204, idempotent,
+400 for an unknown hint (DECISIONS #85).
+
+Web routes: `/` (dashboard, `?view=archived`, `?sort=name|updated`), `/p/$key/board`
+(`?new=card` opens the add-card field), `/p/$key/docs` (`?new=document`), `/p/$key/docs/$docId`,
+`/p/$key/progress`, `/settings`.
+
 ## 5. Environment variables
 
 API (`apps/api/.dev.vars`, validated with Zod on the first request in each isolate; if invalid, the response is a generic 500 and the details go to the log):
