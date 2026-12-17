@@ -68,4 +68,13 @@ test("lists active projects by last commit, marks the one left alone and works b
   await expect(
     page.getByRole("heading", { level: 1, name: "War Tiket & Flash Sale" }),
   ).toBeVisible();
+
+  // Switch project in three keystrokes (RIZ-96): Ctrl/Cmd+K, one letter, Enter. Inside a project
+  // its own commands are listed first, but not ahead of a matching project once you type.
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByRole("dialog", { name: "Palet perintah" })).toBeVisible();
+  await page.keyboard.type("j");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/p\/JJK\/board$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Jejak" })).toBeVisible();
 });

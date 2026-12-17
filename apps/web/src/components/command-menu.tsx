@@ -3,7 +3,7 @@ import { useParams } from "@tanstack/react-router";
 import { FileText, History, Kanban, Monitor, Moon, Sun } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
-import { COMMAND_GROUP_ORDER, useCommands } from "@/lib/commands";
+import { COMMAND_GROUP_ORDER, SEARCH_GROUP_ORDER, useCommands } from "@/lib/commands";
 import type { CommandGroup } from "@/lib/commands";
 import { projectQuery } from "@/lib/queries";
 import { shortcutKeys } from "@/lib/shortcuts";
@@ -78,6 +78,11 @@ export function CommandMenu({
     onOpenChange(next);
   };
 
+  // The open project's commands come first while browsing (RIZ-96). Once the user types, projects
+  // come first instead, so Ctrl+K, a letter of the name or key, Enter switches project even when
+  // a project command's label also contains that letter.
+  const groupOrder = search.trim() === "" ? COMMAND_GROUP_ORDER : SEARCH_GROUP_ORDER;
+
   const heading = (group: CommandGroup) =>
     group === "project"
       ? strings.command.groups.project(project.data?.name ?? projectKey ?? "")
@@ -96,7 +101,7 @@ export function CommandMenu({
           />
           <CommandList>
             <CommandEmpty>{strings.command.empty}</CommandEmpty>
-            {COMMAND_GROUP_ORDER.map((group) => {
+            {groupOrder.map((group) => {
               const items = commands.filter((command) => command.group === group);
               if (items.length === 0) return null;
               return (

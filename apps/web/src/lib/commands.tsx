@@ -20,6 +20,9 @@ export type CommandGroup = "project" | "navigation" | "create" | "view";
 
 export const COMMAND_GROUP_ORDER: CommandGroup[] = ["project", "navigation", "create", "view"];
 
+/** Order while the user is typing: projects first, so a project is one letter and Enter away. */
+export const SEARCH_GROUP_ORDER: CommandGroup[] = ["navigation", "project", "create", "view"];
+
 export interface AppCommand {
   id: string;
   label: string;
