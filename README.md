@@ -116,15 +116,22 @@ runs ESLint and Prettier on staged files.
   cover: session cookie flags, single-use and 15-minute links, per-email and per-IP rate limits
   with `Retry-After`, CSRF origin check, 404 (not 403) for another user's project, pagination,
   validation errors, config validation, security headers, cascades, CHECK constraints, index use,
-  project edit, archive, restore and delete (with its R2 files), sort cursors and dismissed hints.
+  project edit, archive, restore and delete (with its R2 files), sort cursors and dismissed hints,
+  and the board (`kanban.test.ts`): column add, rename, reorder and delete (atomic, never the last
+  column, also with two deletes at once), card lookup by ID, labels, rows written per move and
+  card history.
 - `packages/shared`, `packages/db`: unit tests for schemas and id generation.
 - `apps/web`: unit tests for the magic-link form, safe redirect paths, date formatting, the
-  keyboard shortcut matcher and the command registry.
+  keyboard shortcut matcher, the command registry, board ordering and the board filters
+  (including 500 cards under 50 ms).
 - `apps/web/e2e`: Playwright against the real local stack (`wrangler dev` + Vite), desktop
   Chromium and mobile WebKit (iPhone 13). Covers the guarded-route redirect, magic-link sign-in
   back to the requested page, single-use links, the not-found project page, the dashboard list, its
   sort, archived view and keyboard navigation, project edit, archive, restore and delete, shortcuts,
-  first-run hints, reduced motion, the theme script and the `/design` page. Global setup
+  first-run hints, reduced motion, the theme script, the `/design` page and the board
+  (`board.spec.ts`: columns, quick create, mouse and keyboard drag with rollback, filters in the
+  URL, card IDs, the panel with J/K and history, 200 cards in one column, phone column tabs, and
+  long-press drag through Chromium touch events). Global setup
   migrates and seeds the local D1 for the test users and clears the auth rate-limit tables; the
   test reads the magic-link token from the local D1 instead of email. Magic-link verification is
   rate limited (10 per minute per IP) in every environment, so each spec signs in once.

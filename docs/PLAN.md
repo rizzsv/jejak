@@ -191,6 +191,40 @@ Web routes: `/` (dashboard, `?view=archived`, `?sort=name|updated`), `/p/$key/bo
 (`?new=card` opens the add-card field), `/p/$key/docs` (`?new=document`), `/p/$key/docs/$docId`,
 `/p/$key/progress`, `/settings`.
 
+### Routes added in Phase 5
+
+Board columns under `/api/v1/projects/:key/columns` (same scope as every board route: another
+user's project or column is 404, an archived project 409; DECISIONS #89 to #91):
+
+| Method | Path   | Input                                                                                                     | Output                   | Errors                                                                                                                                                          |
+| ------ | ------ | --------------------------------------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/`    | `{ name }` (trimmed, 1 to 40)                                                                             | 201 `{ id, name }`, last | 400, 401, 404, 409 duplicate name (`fields.name`, any case) or 20 columns, 409 archived, 429                                                                    |
+| PATCH  | `/:id` | `{ name?, afterId?, beforeId? }`; `afterId` and `beforeId` together (null at an end), at least one change | the column               | 400 (unknown or own neighbour), 401, 404, 409 duplicate name, 409 archived, 429                                                                                 |
+| DELETE | `/:id` | query `moveCardsTo?` (another column of the board), required when the column holds cards                  | `{ movedCards }`         | 400 `fields.moveCardsTo` (unknown or same column), 401, 404, 409 `fields.id` last column, 409 `fields.moveCardsTo` cards without destination, 409 archived, 429 |
+
+Cards:
+
+| Method | Path                                                    | Input                                                                                       | Output                                       | Errors                                                                              |
+| ------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------- |
+| GET    | `/api/v1/cards/by-number/:ref`                          | `KEY-N`, any case                                                                           | `{ projectKey, projectName, number, title }` | 401, 404 (not an ID, not the user's, or not live)                                   |
+| PUT    | `/api/v1/projects/:key/cards/:number/labels`            | `{ labelIds }` (max 20)                                                                     | the card detail                              | 400 (label of another project), 401, 404, 409 archived, 429                         |
+| PATCH  | `/api/v1/projects/:key/cards/:number/checklist/:itemId` | `{ text?, done?, afterId?, beforeId? }`; `afterId` and `beforeId` together (null at an end) | the item                                     | 400 (unknown or own neighbour, or only one of the two), 401, 404, 409 archived, 429 |
+
+`GET /projects/:key/cards/:number` now also returns `activity` (newest first, at most 50) and the
+latest linked progress `commits` (at most 50). Card excerpts on the board are 1,000 characters.
+
+Correction to the data model in section 3: `position` on `board_column`, `card` and
+`checklist_item` is text (a fractional key, ADR 0005), not real, and `card.column_id` is
+`ON DELETE SET NULL` with the guarded column delete of DECISIONS #91 instead of RESTRICT.
+
+Database: migration `0002_steep_squadron_sinister.sql` adds `card_activity` (id, card_id with
+cascade delete, type with a CHECK, from_value, to_value, created_at) and the index
+`card_activity_card_created_idx`. Earlier migrations are unchanged. Apply locally with
+`pnpm -C apps/api db:migrate:local`; never against production without the owner.
+
+Web: `/p/$key/board?card=KEY-N` opens the card panel (a bare number still works); the filters
+`label` and `priority` take several values.
+
 ## 5. Environment variables
 
 API (`apps/api/.dev.vars`, validated with Zod on the first request in each isolate; if invalid, the response is a generic 500 and the details go to the log):
@@ -279,3 +313,16 @@ Risks:
 - **Brand-new major versions** (Vite 8, Vitest 5, ESLint 10, Tailwind 4.3): if a peer conflict appears during install, I drop to the previous minor/major and record it in DECISIONS.md.
 
 Not built this session: project create/edit/archive UI and API, dashboard page, kanban, documents, progress commit, R2 uploads, Google login, account settings, Playwright e2e, CI and preview deploys, logo/favicon (RIZ-81), any actual deploy.
+
+### Known gaps after Phase 5
+
+- **Restore during an R2 delete (Phase 4).** Deleting an archived project removes its R2 files
+  first, then the row. A restore that lands between the two steps brings back a project whose files
+  are already gone. Not a board issue; left as is, to be closed with a "deleting" state on the
+  project.
+- **Project edit rollback has no automated test (Phase 4).** The optimistic rollback of the board
+  (move, column move, create) is tested in `board.spec.ts` with a failing route; the same rollback
+  in the project edit dialog is still only checked by hand.
+- **Not verifiable in this environment (Phase 5):** 60 fps scroll and drag with 200 cards on a real
+  phone, long press on a real touch screen (the test drives Chromium touch events), and the
+  board with a screen reader (NVDA, VoiceOver). These need the owner's devices.

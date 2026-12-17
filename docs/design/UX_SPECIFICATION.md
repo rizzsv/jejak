@@ -102,27 +102,53 @@ Switching tabs is client-side and each tab keeps its own scroll position (DECISI
 - Not verified: that a new user reaches a first commit without help. RIZ-98 asks for a test with
   three people, which only the owner can run.
 
-## Board tab (Built in Phase 2, `board.tsx`, e2e `workflow.spec.ts`)
+## Board tab (Built in Phase 2 and 5, `board.tsx`, e2e `workflow.spec.ts`, `board.spec.ts`)
 
-| Aspect   | Spec                                                                                                                                |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Actions  | Add card (`C`, "+" per column), drag card, keyboard move, open card, filter by label/priority/text, manage columns (not built)      |
-| Response | Optimistic move, one write; card number `KEY-n`                                                                                     |
-| Loading  | Column skeletons with 3 card skeletons each                                                                                         |
-| Empty    | New project: five default columns, empty column text "Belum ada card di kolom ini." + "Tambah card"                                 |
-| Error    | Load: error state. Move failed: card returns, toast with retry. Filter with no result: "Tidak ada card yang cocok" + "Hapus filter" |
-| Success  | Card stays where dropped after reload                                                                                               |
+| Aspect   | Spec                                                                                                                                                                                                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Actions  | Add card (`C` in the focused column, "+" per column), drag card (mouse, long press on touch, keyboard), Shift+Left/Right to the next column, open card, filter by labels, priorities and text (`/`), copy the card ID (click it, Ctrl/Cmd+.), add, rename, reorder and delete columns |
+| Response | Optimistic move and create; a reorder writes one row, a move to another column two (card and history); card ID `KEY-N` (ADR 0007)                                                                                                                                                     |
+| Loading  | Column skeletons with 3 card skeletons each                                                                                                                                                                                                                                           |
+| Empty    | New project: five default columns, empty column text "Belum ada card di kolom ini." + "Tambah card"                                                                                                                                                                                   |
+| Error    | Load: error state. Move or column move failed: it goes back, toast with retry. Create failed: the card goes, the title is back in the field. Filter with no result: "Tidak ada card yang cocok" + "Hapus filter"                                                                      |
+| Success  | Card and column stay where dropped after reload                                                                                                                                                                                                                                       |
 
-Column management (RIZ-104) is not built. Dragging is off while a filter is active or the project is
-archived (DECISIONS #62); the banner and filters sit above the columns.
+Quick create: Enter saves and keeps the field open for the next title, Shift+Enter saves and opens
+the card, Esc closes. The new card shows at once with a pending ID until the server answers.
 
-## Card panel (Built in Phase 2, RIZ-105)
+Columns (RIZ-104): the column menu "Atur kolom X" has Ubah nama (inline, Enter or blur saves, Esc
+cancels), Geser ke kiri/kanan and Hapus kolom; the header drag handle "Geser kolom X" moves it too.
+Delete asks where the cards go (any other column; archived cards move with them). The last column
+cannot be deleted; the menu says "Board butuh minimal satu kolom." Names are unique ignoring case,
+at most 40 characters and 20 columns.
 
-Side panel on ≥1024px, full screen below; URL holds the card id so it can be shared and reloaded.
-Fields: title, description (markdown), labels, priority, due date, checklist, linked documents.
-Edits save on blur; a failed save keeps the text and shows "Belum tersimpan" with retry. Esc and the
+Filters (RIZ-107): Label and Prioritas are menus with checkboxes; several labels match any of them,
+and labels with priorities must match both. Each column header shows "x dari y" while filtering.
+Everything is in the URL. Dragging is off while a filter is active or the project is archived
+(DECISIONS #62).
+
+Phones (below 640 px): one column per screen (85% wide, snapping, the next one peeks in) with the
+columns as tabs above ("Kolom board"); the tab of the column on screen is current. A swipe scrolls,
+a long press (250 ms) picks up a card. Columns of more than 100 cards render cards off screen
+lazily (`content-visibility`).
+
+Moves are announced in a live region ("Card JJK-3 dipindah ke Review."). Under reduced motion the
+drop animation and transitions are off.
+
+## Card panel (Built in Phase 2 and 5, RIZ-105)
+
+Side panel on ≥1024px, full screen below; the URL holds the card ID (`?card=JJK-12`) so it can be
+shared and reloaded. Fields: title, description (markdown), labels, priority, due date, checklist,
+linked documents and "Aktivitas" (created, column moves, priority, due date, archive and linked
+commits, newest first). Title and description save 800 ms after typing stops and on blur or close;
+a failed save keeps the text and shows "Belum tersimpan" with retry. J and K open the next and
+previous card of the column. Checklist items move with "Naikkan" and "Turunkan" (shown on hover
+or focus, always on touch screens); focus stays on the moved item. "Salin ID" copies the ID. Focus stays inside the panel; Esc and the
 close button return focus to the card on the board. Archived or deleted card: not-found state
 inside the panel.
+
+Command palette: "Card baru" asks for project, column and title from anywhere; typing a card ID
+(`jjk-12`) lists the card and opens it.
 
 ## Commit dialog (Built in Phase 2, RIZ-122)
 

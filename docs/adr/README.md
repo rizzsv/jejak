@@ -11,3 +11,4 @@ accepted; a later record supersedes it. Smaller implementation choices live in `
 | [0004](0004-tiptap-markdown-documents.md) | TipTap editor, documents stored as markdown                | Proposed |
 | [0005](0005-fractional-indexing.md)       | Fractional indexing for card and column order              | Accepted |
 | [0006](0006-no-rust-in-mvp.md)            | No Rust in the MVP; WebAssembly later for heavy processing | Accepted |
+| [0007](0007-card-id-format.md)            | Card ID is `KEY-N`, parsed ignoring case                   | Accepted |
