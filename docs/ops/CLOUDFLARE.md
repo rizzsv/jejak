@@ -68,6 +68,18 @@ Previews**, not Cloudflare Pages. `.github/workflows/preview.yml`:
 - **On close:** deletes the Worker Preview (`wrangler preview delete`) if the PR has the preview
   comment, then updates the comment.
 
+`BETTER_AUTH_URL` is never written into `env.preview` (or its `previews` block): every PR has its
+own host, so the deploy step sets it with `--var` to the URL the preflight worked out. Wrangler
+therefore warns on every `--env preview` command that `BETTER_AUTH_URL` exists at the top level but
+not in `env.preview.vars`. That warning is expected; do not silence it by copying a value into the
+file. A deploy without the `--var` fails closed: the Worker answers every `/api` request with a
+generic 500 until the variable is set (`src/config.ts`), and the smoke test fails. Both rules are
+tested offline (`ops/env-separation.test.ts`, `ops/preview-workflow.test.ts`).
+
+Worker Previews (`wrangler preview`, `preview delete`, `preview base-config`) are an **open beta**
+in Wrangler 4.173. Their flags were checked against `--help` of the installed version; recheck
+them after a Wrangler upgrade, and expect the first real run to be the first end-to-end test.
+
 Sign-in on previews uses the magic link only. GitHub OAuth is required in production alone,
 because a GitHub OAuth app has a single callback URL and every preview has its own host. Without
 GitHub credentials the login page shows "Login GitHub belum diatur di lingkungan ini."

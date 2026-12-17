@@ -4,17 +4,24 @@ import type { ResolvedConfig } from "./env-separation";
 import { readWranglerEnvironments } from "./read-wrangler";
 
 const good: ResolvedConfig = {
-  local: { name: "jejak", d1: ["jejak-local"], r2: ["jejak-files-local"] },
+  local: {
+    name: "jejak",
+    d1: ["jejak-local"],
+    r2: ["jejak-files-local"],
+    vars: ["ENVIRONMENT", "BETTER_AUTH_URL"],
+  },
   preview: {
     name: "jejak-preview",
     d1: ["jejak-preview"],
     r2: ["jejak-files-preview"],
-    previews: { d1: ["jejak-preview"], r2: ["jejak-files-preview"] },
+    vars: ["ENVIRONMENT"],
+    previews: { d1: ["jejak-preview"], r2: ["jejak-files-preview"], vars: ["ENVIRONMENT"] },
   },
   production: {
     name: "jejak-production",
     d1: ["jejak-production"],
     r2: ["jejak-files-production"],
+    vars: ["ENVIRONMENT"],
   },
 };
 
@@ -24,6 +31,21 @@ describe("environment separation (RIZ-66, RIZ-69)", () => {
     expect(separationProblems(resolved)).toEqual([]);
     expect(resolved.production.r2).toEqual(["jejak-files-production"]);
     expect(resolved.preview.previews?.r2).toEqual(["jejak-files-preview"]);
+    // The Wrangler warning about BETTER_AUTH_URL on env.preview is expected: local sets it,
+    // preview gets it per deploy (see PER_DEPLOY_VARS).
+    expect(resolved.local.vars).toContain("BETTER_AUTH_URL");
+    expect(resolved.preview.vars).not.toContain("BETTER_AUTH_URL");
+  });
+
+  it("rejects a BETTER_AUTH_URL written into the preview config", () => {
+    const fixed = structuredClone(good);
+    fixed.preview.vars = ["ENVIRONMENT", "BETTER_AUTH_URL"];
+    expect(separationProblems(fixed)).toEqual([
+      "preview: BETTER_AUTH_URL must come from --var on each deploy, not wrangler.jsonc",
+    ]);
+    const inPreviews = structuredClone(good);
+    if (inPreviews.preview.previews) inPreviews.preview.previews.vars.push("BETTER_AUTH_URL");
+    expect(separationProblems(inPreviews)).toHaveLength(1);
   });
 
   it("accepts a correctly separated config", () => {
@@ -32,7 +54,11 @@ describe("environment separation (RIZ-66, RIZ-69)", () => {
 
   it("rejects a pull request Preview bound to the production bucket", () => {
     const leaking = structuredClone(good);
-    leaking.preview.previews = { d1: ["jejak-preview"], r2: ["jejak-files-production"] };
+    leaking.preview.previews = {
+      d1: ["jejak-preview"],
+      r2: ["jejak-files-production"],
+      vars: ["ENVIRONMENT"],
+    };
     expect(separationProblems(leaking)).toEqual(
       expect.arrayContaining([
         "preview previews binds production resource jejak-files-production",
@@ -57,7 +83,11 @@ describe("environment separation (RIZ-66, RIZ-69)", () => {
 
   it("rejects Previews configured on the production Worker", () => {
     const onProduction = structuredClone(good);
-    onProduction.production.previews = { d1: ["jejak-production"], r2: ["jejak-files-production"] };
+    onProduction.production.previews = {
+      d1: ["jejak-production"],
+      r2: ["jejak-files-production"],
+      vars: [],
+    };
     expect(separationProblems(onProduction).join()).toContain("production: no `previews` block");
   });
 });

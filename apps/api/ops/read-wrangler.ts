@@ -14,12 +14,14 @@ function resolve(env: string | undefined): ResolvedEnv {
     name: config.name,
     d1: config.d1_databases.map((db) => db.database_name ?? db.binding),
     r2: config.r2_buckets.map((bucket) => bucket.bucket_name ?? bucket.binding),
+    vars: Object.keys(config.vars),
     previews:
       previews === undefined
         ? undefined
         : {
             d1: (previews.d1_databases ?? []).map((db) => db.database_name ?? db.binding),
             r2: (previews.r2_buckets ?? []).map((bucket) => bucket.bucket_name ?? bucket.binding),
+            vars: Object.keys(previews.vars ?? {}),
           },
   };
 }
