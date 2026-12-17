@@ -1,10 +1,15 @@
 import {
   createCardInputSchema,
   createChecklistItemInputSchema,
+  createColumnInputSchema,
   createLabelInputSchema,
+  deleteColumnQuerySchema,
   moveCardInputSchema,
+  parseCardRef,
+  setCardLabelsInputSchema,
   updateCardInputSchema,
   updateChecklistItemInputSchema,
+  updateColumnInputSchema,
   updateLabelInputSchema,
 } from "@vaaleant/shared";
 import { Hono } from "hono";
@@ -18,6 +23,7 @@ import {
   deleteCard,
   deleteChecklistItem,
   deleteLabel,
+  findCardByRef,
   getBoard,
   getCardDetail,
   moveCard,
@@ -26,6 +32,10 @@ import {
   updateLabel,
 } from "../data/board";
 import type { CardResult } from "../data/board";
+import { createColumn, deleteColumn, updateColumn } from "../data/columns";
+import type { ColumnResult } from "../data/columns";
+import type { AuthedEnv } from "../app-env";
+import { requireUser } from "../middleware";
 import { jsonError } from "../errors";
 import { projectScope } from "../project-scope";
 import type { ProjectEnv } from "../project-scope";
@@ -97,6 +107,21 @@ export const cardRoutes = new Hono<ProjectEnv>()
     const archived = await archiveCard(c.var.db, c.var.project.id, c.req.valid("param").number);
     return archived ? c.body(null, 204) : cardNotFound(c);
   })
+  .put(
+    "/:number/labels",
+    validate("param", cardParam),
+    validate("json", setCardLabelsInputSchema),
+    async (c) => {
+      const result = await updateCard(
+        c.var.db,
+        c.var.project.id,
+        c.req.valid("param").number,
+        c.req.valid("json"),
+      );
+      if (result.kind !== "ok") return cardError(c, result);
+      return c.json(result.value, 200);
+    },
+  )
   .delete("/:number", validate("param", cardParam), async (c) => {
     const deleted = await deleteCard(c.var.db, c.var.project.id, c.req.valid("param").number);
     return deleted ? c.body(null, 204) : cardNotFound(c);
@@ -128,6 +153,11 @@ export const cardRoutes = new Hono<ProjectEnv>()
         itemId,
         c.req.valid("json"),
       );
+      if (item === "invalid") {
+        return jsonError(c, 400, "validation_failed", "Invalid input.", {
+          afterId: ["Item tetangga tidak ada di checklist card ini."],
+        });
+      }
       return item === null
         ? jsonError(c, 404, "not_found", "Checklist item not found.")
         : c.json(item, 200);
@@ -173,4 +203,68 @@ export const labelRoutes = new Hono<ProjectEnv>()
   .delete("/:id", validate("param", idParam), async (c) => {
     const deleted = await deleteLabel(c.var.db, c.var.project.id, c.req.valid("param").id);
     return deleted ? c.body(null, 204) : jsonError(c, 404, "not_found", "Label not found.");
+  });
+
+function columnError(c: Context, result: Exclude<ColumnResult<unknown>, { kind: "ok" }>) {
+  if (result.kind === "not_found") return jsonError(c, 404, "not_found", "Column not found.");
+  if (result.kind === "conflict") {
+    return jsonError(c, 409, "conflict", result.message, { [result.field]: [result.message] });
+  }
+  return jsonError(c, 400, "validation_failed", "Invalid input.", {
+    [result.field]: [result.message],
+  });
+}
+
+/** /api/v1/projects/:key/columns (RIZ-99): add, rename, reorder and delete board columns. */
+export const columnRoutes = new Hono<ProjectEnv>()
+  .use(projectScope)
+  .post("/", validate("json", createColumnInputSchema), async (c) => {
+    const result = await createColumn(c.var.db, c.var.project.id, c.req.valid("json"));
+    if (result.kind !== "ok") return columnError(c, result);
+    return c.json(result.value, 201);
+  })
+  .patch(
+    "/:id",
+    validate("param", idParam),
+    validate("json", updateColumnInputSchema),
+    async (c) => {
+      const result = await updateColumn(
+        c.var.db,
+        c.var.project.id,
+        c.req.valid("param").id,
+        c.req.valid("json"),
+      );
+      if (result.kind !== "ok") return columnError(c, result);
+      return c.json(result.value, 200);
+    },
+  )
+  .delete(
+    "/:id",
+    validate("param", idParam),
+    validate("query", deleteColumnQuerySchema),
+    async (c) => {
+      const result = await deleteColumn(
+        c.var.db,
+        c.var.project.id,
+        c.req.valid("param").id,
+        c.req.valid("query").moveCardsTo,
+      );
+      if (result.kind !== "ok") return columnError(c, result);
+      return c.json(result.value, 200);
+    },
+  );
+
+const refParam = z.object({ ref: z.string().min(1).max(20) });
+
+/**
+ * /api/v1/cards/by-number/:ref (RIZ-100, RIZ-108): resolves a typed card ID such as JJK-12 to its
+ * project and title, only among the signed-in user's projects.
+ */
+export const cardLookupRoutes = new Hono<AuthedEnv>()
+  .use(requireUser)
+  .get("/by-number/:ref", validate("param", refParam), async (c) => {
+    const ref = parseCardRef(c.req.valid("param").ref);
+    const found =
+      ref === null ? null : await findCardByRef(c.var.db, c.var.userId, ref.projectKey, ref.number);
+    return found === null ? cardNotFound(c) : c.json(found, 200);
   });

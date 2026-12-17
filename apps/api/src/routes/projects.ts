@@ -24,7 +24,7 @@ import { jsonError } from "../errors";
 import { log } from "../log";
 import { limitWrites, requireUser } from "../middleware";
 import { validate } from "../validate";
-import { boardRoutes, cardRoutes, labelRoutes } from "./board";
+import { boardRoutes, cardRoutes, columnRoutes, labelRoutes } from "./board";
 import { commitRoutes } from "./commits";
 import { documentRoutes } from "./documents";
 
@@ -119,6 +119,7 @@ export const projectRoutes = new Hono<AuthedEnv>()
   })
   .route("/:key/commits", commitRoutes)
   .route("/:key/board", boardRoutes)
+  .route("/:key/columns", columnRoutes)
   .route("/:key/cards", cardRoutes)
   .route("/:key/labels", labelRoutes)
   .route("/:key/documents", documentRoutes);

@@ -1,33 +1,37 @@
 import {
   boardColumn,
   card,
+  cardActivity,
   cardDocument,
   cardLabel,
   checklistItem,
   createId,
   document,
   label,
+  progressCommit,
   project,
 } from "@vaaleant/db";
+import { CARD_HISTORY_LIMIT, EXCERPT_LENGTH } from "@vaaleant/shared";
 import type {
   Board,
   CardDetail,
+  CardRefResult,
   CardSummary,
   CreateLabelInput,
   Label,
   UpdateCardInput,
+  UpdateChecklistItemInput,
 } from "@vaaleant/shared";
 import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { generateKeyBetween } from "fractional-indexing";
 import type { Database } from "../app-env";
+import { runBatch } from "./batch";
 
 /*
  * Board, cards, labels and checklist (RIZ-99 to RIZ-101). Every function takes the id of a project
  * the caller already proved the user owns (projectScope) and filters on it, so ids from another
  * project are simply "not found".
  */
-
-const EXCERPT_LENGTH = 300;
 
 /** Drops keys whose value is undefined, so a PATCH only writes the fields it was given. */
 function definedValues<T extends object>(patch: T): Partial<T> {
@@ -117,12 +121,21 @@ export async function getBoard(db: Database, projectId: string): Promise<Board> 
   };
 }
 
-async function columnInProject(db: Database, projectId: string, columnId: string) {
+/** The column's name if it is a column of this project, else null. */
+async function columnName(db: Database, projectId: string, columnId: string | null) {
+  if (columnId === null) return null;
   const found = await db.query.boardColumn.findFirst({
-    columns: { id: true },
+    columns: { name: true },
     where: and(eq(boardColumn.id, columnId), eq(boardColumn.projectId, projectId)),
   });
-  return found !== undefined;
+  return found?.name ?? null;
+}
+
+type ActivityInput = Omit<typeof cardActivity.$inferInsert, "id" | "createdAt">;
+
+/** A card_activity insert, to put in the same batch as the change it records (RIZ-109). */
+function recordActivity(db: Database, entry: ActivityInput, at: Date) {
+  return db.insert(cardActivity).values({ ...entry, createdAt: at });
 }
 
 async function liveCardByNumber(db: Database, projectId: string, number: number) {
@@ -138,7 +151,7 @@ export async function getCardDetail(
 ): Promise<CardDetail | null> {
   const row = await liveCardByNumber(db, projectId, number);
   if (row === undefined) return null;
-  const [labels, items, documents, firstColumn] = await db.batch([
+  const [labels, items, documents, firstColumn, activity, commits] = await db.batch([
     db.select({ labelId: cardLabel.labelId }).from(cardLabel).where(eq(cardLabel.cardId, row.id)),
     db
       .select({ id: checklistItem.id, text: checklistItem.text, done: checklistItem.done })
@@ -157,6 +170,29 @@ export async function getCardDetail(
       .where(eq(boardColumn.projectId, projectId))
       .orderBy(asc(boardColumn.position))
       .limit(1),
+    db
+      .select({
+        id: cardActivity.id,
+        type: cardActivity.type,
+        from: cardActivity.fromValue,
+        to: cardActivity.toValue,
+        createdAt: cardActivity.createdAt,
+      })
+      .from(cardActivity)
+      .where(eq(cardActivity.cardId, row.id))
+      // rowid follows insert order, so two rows written in the same millisecond keep their order.
+      .orderBy(desc(cardActivity.createdAt), desc(sql`rowid`))
+      .limit(CARD_HISTORY_LIMIT),
+    db
+      .select({
+        id: progressCommit.id,
+        done: progressCommit.done,
+        createdAt: progressCommit.createdAt,
+      })
+      .from(progressCommit)
+      .where(and(eq(progressCommit.cardId, row.id), eq(progressCommit.projectId, projectId)))
+      .orderBy(desc(progressCommit.createdAt), desc(progressCommit.id))
+      .limit(CARD_HISTORY_LIMIT),
   ]);
   return {
     id: row.id,
@@ -173,6 +209,8 @@ export async function getCardDetail(
     checklistItems: items,
     documents,
     documentCount: documents.length,
+    activity: activity.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() })),
+    commits: commits.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() })),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -190,7 +228,8 @@ export async function createCard(
   projectId: string,
   input: { columnId: string; title: string },
 ): Promise<CardResult<CardDetail>> {
-  if (!(await columnInProject(db, projectId, input.columnId))) {
+  const column = await columnName(db, projectId, input.columnId);
+  if (column === null) {
     return { kind: "invalid", field: "columnId", message: "Kolom tidak ada di project ini." };
   }
   const [last] = await db
@@ -218,6 +257,11 @@ export async function createCard(
       createdAt: new Date(now),
       updatedAt: new Date(now),
     }),
+    recordActivity(
+      db,
+      { cardId: id, type: "created", fromValue: null, toValue: column },
+      new Date(now),
+    ),
   ]);
   const created = await db.query.card.findFirst({
     columns: { number: true },
@@ -263,13 +307,32 @@ export async function updateCard(
   const values = Object.fromEntries(
     Object.entries(fields).filter(([, value]) => value !== undefined),
   );
-  const statements = [
+  const now = new Date();
+  const writes: Parameters<typeof runBatch>[1] = [
     db
       .update(card)
-      .set({ ...values, updatedAt: new Date() })
+      .set({ ...values, updatedAt: now })
       .where(and(eq(card.id, row.id), eq(card.projectId, projectId))),
   ];
-  const writes: Parameters<Database["batch"]>[0][number][] = [...statements];
+  // History (RIZ-109): priority and due date changes, in the same batch as the change.
+  if (fields.priority !== undefined && fields.priority !== row.priority) {
+    writes.push(
+      recordActivity(
+        db,
+        { cardId: row.id, type: "priority", fromValue: row.priority, toValue: fields.priority },
+        now,
+      ),
+    );
+  }
+  if (fields.dueDate !== undefined && fields.dueDate !== row.dueDate) {
+    writes.push(
+      recordActivity(
+        db,
+        { cardId: row.id, type: "due", fromValue: row.dueDate, toValue: fields.dueDate },
+        now,
+      ),
+    );
+  }
   if (labelIds !== undefined) {
     writes.push(db.delete(cardLabel).where(eq(cardLabel.cardId, row.id)));
     const unique = [...new Set(labelIds)];
@@ -290,7 +353,7 @@ export async function updateCard(
       );
     }
   }
-  await db.batch(writes as [(typeof writes)[number], ...(typeof writes)[number][]]);
+  await runBatch(db, writes);
   const detail = await getCardDetail(db, projectId, number);
   return detail === null ? { kind: "not_found" } : { kind: "ok", value: detail };
 }
@@ -307,7 +370,8 @@ export async function moveCard(
 ): Promise<CardResult<{ columnId: string; position: string }>> {
   const row = await liveCardByNumber(db, projectId, number);
   if (row === undefined) return { kind: "not_found" };
-  if (!(await columnInProject(db, projectId, input.columnId))) {
+  const target = await columnName(db, projectId, input.columnId);
+  if (target === null) {
     return { kind: "invalid", field: "columnId", message: "Kolom tidak ada di project ini." };
   }
   const neighbourIds = [input.afterId, input.beforeId].filter((id): id is string => id !== null);
@@ -344,10 +408,21 @@ export async function moveCard(
     low !== null && high !== null && low >= high
       ? generateKeyBetween(low, null)
       : generateKeyBetween(low, high);
-  await db
-    .update(card)
-    .set({ columnId: input.columnId, position, updatedAt: new Date() })
-    .where(and(eq(card.id, row.id), eq(card.projectId, projectId)));
+  const now = new Date();
+  const writes: Parameters<typeof runBatch>[1] = [
+    db
+      .update(card)
+      .set({ columnId: input.columnId, position, updatedAt: now })
+      .where(and(eq(card.id, row.id), eq(card.projectId, projectId))),
+  ];
+  // A move to another column is history (RIZ-109); a reorder inside the column is not.
+  if (row.columnId !== input.columnId) {
+    const from = await columnName(db, projectId, row.columnId);
+    writes.push(
+      recordActivity(db, { cardId: row.id, type: "moved", fromValue: from, toValue: target }, now),
+    );
+  }
+  await runBatch(db, writes);
   return { kind: "ok", value: { columnId: input.columnId, position } };
 }
 
@@ -355,11 +430,46 @@ export async function moveCard(
 export async function archiveCard(db: Database, projectId: string, number: number) {
   const row = await liveCardByNumber(db, projectId, number);
   if (row === undefined) return false;
-  await db
-    .update(card)
-    .set({ archivedAt: new Date(), updatedAt: new Date() })
-    .where(and(eq(card.id, row.id), eq(card.projectId, projectId)));
+  const now = new Date();
+  await db.batch([
+    db
+      .update(card)
+      .set({ archivedAt: now, updatedAt: now })
+      .where(and(eq(card.id, row.id), eq(card.projectId, projectId))),
+    recordActivity(db, { cardId: row.id, type: "archived", fromValue: null, toValue: null }, now),
+  ]);
   return true;
+}
+
+/**
+ * Where a card ID (`KEY-12`) points among the signed-in user's projects (RIZ-100, RIZ-108).
+ * Another user's project, an archived or a missing card are all null: the same 404.
+ */
+export async function findCardByRef(
+  db: Database,
+  userId: string,
+  projectKey: string,
+  number: number,
+): Promise<CardRefResult | null> {
+  const [found] = await db
+    .select({
+      projectKey: project.key,
+      projectName: project.name,
+      number: card.number,
+      title: card.title,
+    })
+    .from(card)
+    .innerJoin(project, eq(project.id, card.projectId))
+    .where(
+      and(
+        eq(project.userId, userId),
+        eq(project.key, projectKey),
+        eq(card.number, number),
+        isNull(card.archivedAt),
+      ),
+    )
+    .limit(1);
+  return found ?? null;
 }
 
 export async function deleteCard(db: Database, projectId: string, number: number) {
@@ -460,11 +570,30 @@ export async function updateChecklistItem(
   projectId: string,
   number: number,
   id: string,
-  patch: { text?: string | undefined; done?: boolean | undefined },
-) {
+  patch: UpdateChecklistItemInput,
+): Promise<{ id: string; text: string; done: boolean } | "invalid" | null> {
   const cardId = await checklistItemOfCard(db, projectId, number, id);
   if (cardId === null) return null;
-  const values = definedValues(patch);
+  const { afterId, beforeId, ...fields } = patch;
+  let position: string | undefined;
+  if (afterId !== undefined && beforeId !== undefined) {
+    // A reorder: one fractional key between the new neighbours, one row written (ADR 0005).
+    if (afterId === id || beforeId === id) return "invalid";
+    const items = await db
+      .select({ id: checklistItem.id, position: checklistItem.position })
+      .from(checklistItem)
+      .where(eq(checklistItem.cardId, cardId));
+    const after = items.find((item) => item.id === afterId);
+    const before = items.find((item) => item.id === beforeId);
+    if ((afterId !== null && !after) || (beforeId !== null && !before)) return "invalid";
+    const low = after?.position ?? null;
+    const high = before?.position ?? null;
+    position =
+      low !== null && high !== null && low >= high
+        ? generateKeyBetween(low, null)
+        : generateKeyBetween(low, high);
+  }
+  const values = { ...definedValues(fields), ...(position === undefined ? {} : { position }) };
   if (Object.keys(values).length === 0) return null;
   const [updated] = await db
     .update(checklistItem)
