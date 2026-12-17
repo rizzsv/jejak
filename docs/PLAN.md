@@ -323,6 +323,10 @@ Not built this session: project create/edit/archive UI and API, dashboard page, 
 - **Project edit rollback has no automated test (Phase 4).** The optimistic rollback of the board
   (move, column move, create) is tested in `board.spec.ts` with a failing route; the same rollback
   in the project edit dialog is still only checked by hand.
+- **E2E sign-in budget (Phase 5).** A full run sends 10 magic links, exactly the per-IP limit of
+  10 per 15 minutes, and verifies about 12, over the 10 per minute; the sign-in helper waits out a
+  429 on verification (`Retry-After`), but a send over the limit fails. A new spec that signs in,
+  or a CI retry of one, needs a shared sign-in first (a setup project saving `storageState`).
 - **Not verifiable in this environment (Phase 5):** 60 fps scroll and drag with 200 cards on a real
   phone, long press on a real touch screen (the test drives Chromium touch events), and the
   board with a screen reader (NVDA, VoiceOver). These need the owner's devices.
