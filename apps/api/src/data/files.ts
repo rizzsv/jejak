@@ -22,6 +22,12 @@ export function fileKey({ userId, projectId, fileId, ext }: FileKeyParts): strin
   return `u/${userId}/p/${projectId}/${fileId}.${extension}`;
 }
 
+/** Prefix that matches every object of one project, for project deletion (RIZ-92). */
+export function projectFilePrefix(userId: string, projectId: string): string {
+  if (!ID_PATTERN.test(projectId)) throw new Error("Invalid projectId for an R2 key.");
+  return `${userFilePrefix(userId)}p/${projectId}/`;
+}
+
 /** Prefix that matches every object of one user, for listing or account deletion. */
 export function userFilePrefix(userId: string): string {
   if (!ID_PATTERN.test(userId)) throw new Error("Invalid userId for an R2 key.");

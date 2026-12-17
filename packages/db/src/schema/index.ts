@@ -12,6 +12,7 @@ export * from "./documents";
 export * from "./progress";
 export * from "./projects";
 export * from "./relations";
+export * from "./hints";
 export * from "./throttle";
 export { createId } from "../id";
 

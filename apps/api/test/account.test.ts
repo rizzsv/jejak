@@ -55,6 +55,7 @@ async function userWithEverything(prefix: string) {
     windowStart: new Date(),
   });
   await requestMagicLink(email);
+  await db.insert(schema.userHint).values({ userId: session.userId, hint: "commit-progress" });
 
   const prefix_ = userFilePrefix(session.userId);
   for (const name of ["a.png", "b.png", "c.pdf"]) {
@@ -90,6 +91,9 @@ async function remainingRows(user: { userId: string; email: string; projectId: s
             await emailThrottleKey("magic-link", user.email),
           ]),
         ),
+    ),
+    hint: await count(
+      db.select().from(schema.userHint).where(eq(schema.userHint.userId, user.userId)),
     ),
     project: await count(
       db.select().from(schema.project).where(eq(schema.project.userId, user.userId)),
@@ -250,6 +254,7 @@ describe("delete account (RIZ-91)", () => {
       account: 0,
       verification: 0,
       throttle: 0,
+      hint: 0,
       project: 0,
       column: 0,
       card: 0,
@@ -267,6 +272,7 @@ describe("delete account (RIZ-91)", () => {
     expect(await remainingRows(other)).toMatchObject({
       user: 1,
       session: 1,
+      hint: 1,
       project: 1,
       column: 1,
       card: 1,

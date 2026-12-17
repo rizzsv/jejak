@@ -16,10 +16,19 @@ export const deleteAccountInputSchema = z.object({
 });
 export type DeleteAccountInput = z.infer<typeof deleteAccountInputSchema>;
 
+/**
+ * One-line first-run hints (RIZ-98). Once closed they stay closed for this user on every device,
+ * so the dismissal is stored on the server, not in the browser.
+ */
+export const HINTS = ["commit-progress"] as const;
+export const hintSchema = z.enum(HINTS);
+export type Hint = z.infer<typeof hintSchema>;
+
 export const accountSchema = z.object({
   id: z.string(),
   name: z.string(),
   email: z.string(),
   image: z.string().nullable(),
+  dismissedHints: z.array(hintSchema),
 });
 export type Account = z.infer<typeof accountSchema>;

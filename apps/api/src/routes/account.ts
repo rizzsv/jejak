@@ -1,8 +1,9 @@
-import { deleteAccountInputSchema, updateAccountInputSchema } from "@vaaleant/shared";
+import { deleteAccountInputSchema, hintSchema, updateAccountInputSchema } from "@vaaleant/shared";
 import { APIError } from "better-auth/api";
 import { Hono } from "hono";
 import type { AuthedEnv } from "../app-env";
-import { getAccount, renameAccount } from "../data/account";
+import { z } from "zod";
+import { dismissHint, getAccount, renameAccount } from "../data/account";
 import { jsonError } from "../errors";
 import { limitWrites, requireUser } from "../middleware";
 import { validate } from "../validate";
@@ -19,6 +20,10 @@ export const accountRoutes = new Hono<AuthedEnv>()
   .patch("/", validate("json", updateAccountInputSchema), async (c) => {
     const account = await renameAccount(c.var.db, c.var.userId, c.req.valid("json").name);
     return c.json(account, 200);
+  })
+  .put("/hints/:hint", validate("param", z.object({ hint: hintSchema })), async (c) => {
+    await dismissHint(c.var.db, c.var.userId, c.req.valid("param").hint);
+    return c.body(null, 204);
   })
   .post("/delete", validate("json", deleteAccountInputSchema), async (c) => {
     const account = await getAccount(c.var.db, c.var.userId);

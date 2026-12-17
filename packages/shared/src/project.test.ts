@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { projectKeySchema, projectListQuerySchema, suggestProjectKey } from "./project";
+import {
+  createProjectInputSchema,
+  projectKeySchema,
+  projectListQuerySchema,
+  suggestProjectKey,
+  updateProjectInputSchema,
+} from "./project";
 import { progressCommitInputSchema } from "./progress";
 import { moveCardInputSchema, updateCardInputSchema } from "./board";
 
@@ -14,8 +20,12 @@ describe("projectKeySchema", () => {
 });
 
 describe("projectListQuerySchema", () => {
-  it("defaults to active projects, 20 per page", () => {
-    expect(projectListQuerySchema.parse({})).toEqual({ status: "active", limit: 20 });
+  it("defaults to active projects in the recent order, 20 per page", () => {
+    expect(projectListQuerySchema.parse({})).toEqual({
+      status: "active",
+      sort: "recent",
+      limit: 20,
+    });
   });
 
   it("coerces limit from a query string", () => {
@@ -96,5 +106,30 @@ describe("board inputs", () => {
   it("rejects a due date that is not YYYY-MM-DD", () => {
     expect(updateCardInputSchema.safeParse({ dueDate: "31/12/2026" }).success).toBe(false);
     expect(updateCardInputSchema.safeParse({ dueDate: "2026-12-31" }).success).toBe(true);
+  });
+});
+
+describe("createProjectInputSchema", () => {
+  it("trims the description and stores an empty one as null", () => {
+    expect(createProjectInputSchema.parse({ name: "A", description: "  x  " }).description).toBe(
+      "x",
+    );
+    expect(createProjectInputSchema.parse({ name: "A", description: "  " }).description).toBeNull();
+    expect(
+      createProjectInputSchema.safeParse({ name: "A", description: "x".repeat(501) }).success,
+    ).toBe(false);
+  });
+});
+
+describe("updateProjectInputSchema", () => {
+  it("needs at least one change and strips fields that cannot change", () => {
+    expect(updateProjectInputSchema.safeParse({}).success).toBe(false);
+    expect(
+      updateProjectInputSchema.parse({ name: " B ", key: "HACK", status: "archived" }),
+    ).toEqual({
+      name: "B",
+    });
+    expect(updateProjectInputSchema.parse({ description: null })).toEqual({ description: null });
+    expect(updateProjectInputSchema.safeParse({ color: "purple" }).success).toBe(false);
   });
 });
