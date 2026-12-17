@@ -157,5 +157,7 @@ account already has one unrelated bucket, so R2 is enabled on it, and the billin
 be read with the available token (403). Before creating the buckets, the owner checks Billing →
 Subscriptions and R2 usage in the dashboard. Previews only ever write test files.
 
-A PR that gets more than 100 pushes reaches the deployment limit for its Preview. Close and
-reopen it to get a fresh Preview: closing deletes the old one.
+Free-plan limits for Worker Previews (Cloudflare docs, read 2026-12-17): 100 Previews per Worker and
+100 deployments per Preview; at either limit the oldest Preview or deployment is deleted
+automatically. The Previews and pricing pages list no charge for Previews, but they do not say
+"free" either.
