@@ -16,7 +16,6 @@ import {
   GitCommitHorizontal,
   Pencil,
   SearchX,
-  SquarePlus,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CommitDialog, OPEN_COMMIT_EVENT } from "@/components/commit-dialog";
@@ -222,15 +221,6 @@ function useProjectNavigation(
             icon: <Icon icon={GitCommitHorizontal} />,
             shortcut: "commit",
             run: actions.openCommit,
-          } satisfies AppCommand,
-          {
-            id: "project-new-card",
-            label: strings.command.newCard,
-            group: "project",
-            icon: <Icon icon={SquarePlus} />,
-            shortcut: "newCard",
-            run: () =>
-              void navigate({ to: "/p/$projectKey/board", params, search: { new: "card" } }),
           } satisfies AppCommand,
           {
             id: "project-new-document",

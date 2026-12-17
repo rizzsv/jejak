@@ -68,3 +68,65 @@ export function applyMove(board: Board, move: Move): Board {
     ),
   };
 }
+
+/**
+ * Column `id` moved to index `to` (RIZ-99, RIZ-104): the new order and the neighbours the API
+ * needs. Null when the column is already there.
+ */
+export function columnMove(
+  board: Board,
+  id: string,
+  to: number,
+): { order: string[]; afterId: string | null; beforeId: string | null } | null {
+  const ids = board.columns.map((column) => column.id);
+  const from = ids.indexOf(id);
+  if (from === -1 || to < 0 || to >= ids.length || from === to) return null;
+  const order = [...ids];
+  order.splice(from, 1);
+  order.splice(to, 0, id);
+  return { order, afterId: order[to - 1] ?? null, beforeId: order[to + 1] ?? null };
+}
+
+/** The board with its columns in `order`, for the optimistic reorder. */
+export function applyColumnOrder(board: Board, order: string[]): Board {
+  const byId = new Map(board.columns.map((column) => [column.id, column]));
+  return { ...board, columns: order.flatMap((id) => byId.get(id) ?? []) };
+}
+
+/** Key for a card added at the bottom of a column, the way the API places it. */
+export function bottomPosition(board: Board, columnId: string): string {
+  const last = board.cards
+    .filter((card) => card.columnId === columnId)
+    .sort(byPosition)
+    .at(-1);
+  return generateKeyBetween(last?.position ?? null, null);
+}
+
+/** A card shown before the server has answered: number 0 until it gets its own (RIZ-106). */
+export function pendingCard(
+  board: Board,
+  input: { tempId: string; columnId: string; title: string },
+): CardSummary {
+  return {
+    id: input.tempId,
+    number: 0,
+    columnId: input.columnId,
+    title: input.title,
+    priority: "none",
+    dueDate: null,
+    position: bottomPosition(board, input.columnId),
+    labelIds: [],
+    checklist: { done: 0, total: 0 },
+    documentCount: 0,
+    excerpt: "",
+  };
+}
+
+/** The neighbours for moving a card to the bottom of `columnId`. */
+export function moveToBottom(board: Board, cardId: string, columnId: string): Move {
+  const last = board.cards
+    .filter((card) => card.columnId === columnId && card.id !== cardId)
+    .sort(byPosition)
+    .at(-1);
+  return { cardId, columnId, afterId: last?.id ?? null, beforeId: null };
+}

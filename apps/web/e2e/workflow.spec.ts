@@ -110,7 +110,7 @@ test("project, board, card panel, commit, timeline, documents and isolation", as
 
   // Card panel (RIZ-105): URL holds the card; description saves on blur and renders sanitized.
   await page.getByRole("button", { name: `${key}-1 Card pertama` }).click();
-  await expect(page).toHaveURL(/card=1/);
+  await expect(page).toHaveURL(new RegExp(`card=${key}-1$`)); // the card ID (RIZ-105)
   const panel = page.getByRole("dialog", { name: `Card ${key}-1` });
   await panel
     .getByPlaceholder(/Tulis dalam markdown/)
@@ -195,7 +195,7 @@ test("project, board, card panel, commit, timeline, documents and isolation", as
   await page.keyboard.press("Escape");
 
   // Link the document to a card (RIZ-119) and see it from both sides.
-  await page.goto(`/p/${key}/board?card=2`);
+  await page.goto(`/p/${key}/board?card=2`); // a bare number from an older link still opens it
   const cardPanel = page.getByRole("dialog", { name: `Card ${key}-2` });
   await cardPanel.getByRole("button", { name: "Kaitkan dokumen" }).click();
   await page.getByRole("checkbox").last().click();

@@ -1,17 +1,46 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createCardInputSchema } from "@vaaleant/shared";
+import type { Board, CardDetail, CardSummary } from "@vaaleant/shared";
 import { Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, unwrap } from "@/lib/api";
-import { errorMessage } from "../error-state";
+import { pendingCard } from "@/lib/board-order";
+import { boardQuery } from "@/lib/queries";
 import { strings } from "@/strings";
+import { errorMessage } from "../error-state";
 import { Button } from "../ui/button";
+import { Icon } from "../ui/icon";
 import { Input } from "../ui/input";
-import { Icon } from "@/components/ui/icon";
+
+let tempCounter = 0;
+
+function summaryOf(card: CardDetail): CardSummary {
+  return {
+    id: card.id,
+    number: card.number,
+    columnId: card.columnId,
+    title: card.title,
+    priority: card.priority,
+    dueDate: card.dueDate,
+    position: card.position,
+    labelIds: card.labelIds,
+    checklist: card.checklist,
+    documentCount: card.documentCount,
+    excerpt: card.excerpt,
+  };
+}
+
+/** Mutation key of card creation in a project; also used to refetch once after a burst. */
+export function createCardKey(projectKey: string) {
+  return ["create-card", projectKey] as const;
+}
 
 /**
- * Inline "Tambah card" at the bottom of a column (RIZ-100). Enter saves and keeps the field open
- * for the next card, Esc or leaving an empty field closes it. Input is kept when saving fails.
+ * Inline "Tambah card" at the bottom of a column (RIZ-106). The card shows at once and gets its
+ * number when the server answers; the field is ready for the next title right away, so cards can
+ * be typed one after another. Enter saves, Shift+Enter saves and opens the card, Esc closes.
+ * Creates in a project run one at a time (mutation scope), so cards keep the order they were typed
+ * in. A failed save takes the card off the board and puts its title back in the field.
  */
 export function AddCard({
   projectKey,
@@ -19,38 +48,70 @@ export function AddCard({
   columnName,
   open,
   onOpenChange,
+  onOpenCard,
 }: {
   projectKey: string;
   columnId: string;
   columnName: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onOpenCard: (number: number) => void;
 }) {
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
+  const boardKey = boardQuery(projectKey).queryKey;
 
   useEffect(() => {
     if (open) input.current?.focus();
   }, [open]);
 
   const create = useMutation({
-    mutationFn: (value: string) =>
+    mutationKey: createCardKey(projectKey),
+    scope: { id: `create-card:${projectKey}` },
+    mutationFn: ({ value }: { value: string; tempId: string }) =>
       unwrap(
         api.api.v1.projects[":key"].cards.$post({
           param: { key: projectKey },
           json: { columnId, title: value },
         }),
       ),
-    onSuccess: async () => {
-      setTitle("");
-      await queryClient.invalidateQueries({ queryKey: ["project", projectKey, "board"] });
-      input.current?.focus();
+    onMutate: async ({ value, tempId }) => {
+      await queryClient.cancelQueries({ queryKey: boardKey });
+      queryClient.setQueryData<Board>(boardKey, (board) =>
+        board
+          ? {
+              ...board,
+              cards: [...board.cards, pendingCard(board, { tempId, columnId, title: value })],
+            }
+          : board,
+      );
     },
-    onError: (failure) => {
+    onSuccess: (created, { tempId }) => {
+      queryClient.setQueryData<Board>(boardKey, (board) =>
+        board
+          ? {
+              ...board,
+              cards: board.cards.map((card) => (card.id === tempId ? summaryOf(created) : card)),
+            }
+          : board,
+      );
+    },
+    onError: (failure, { value, tempId }) => {
+      queryClient.setQueryData<Board>(boardKey, (board) =>
+        board ? { ...board, cards: board.cards.filter((card) => card.id !== tempId) } : board,
+      );
+      setTitle((current) => (current === "" ? value : current));
       setError(errorMessage(failure, strings.board.addCardFailed));
+      onOpenChange(true);
+    },
+    onSettled: async () => {
+      // One refetch after the last card of a burst, not one per card.
+      if (queryClient.isMutating({ mutationKey: createCardKey(projectKey) }) <= 1) {
+        await queryClient.invalidateQueries({ queryKey: boardKey });
+      }
     },
   });
 
@@ -58,6 +119,29 @@ export function AddCard({
     onOpenChange(false);
     setError(null);
     requestAnimationFrame(() => opener.current?.focus());
+  };
+
+  const submit = (openAfter: boolean) => {
+    const parsed = createCardInputSchema.shape.title.safeParse(title);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? strings.board.addCardFailed);
+      return;
+    }
+    setError(null);
+    setTitle("");
+    tempCounter += 1;
+    create.mutate(
+      { value: parsed.data, tempId: `pending:${String(tempCounter)}` },
+      openAfter
+        ? {
+            onSuccess: (created) => {
+              onOpenChange(false);
+              onOpenCard(created.number);
+            },
+          }
+        : undefined,
+    );
+    input.current?.focus();
   };
 
   if (!open) {
@@ -83,13 +167,7 @@ export function AddCard({
       className="flex flex-col gap-1"
       onSubmit={(event) => {
         event.preventDefault();
-        const parsed = createCardInputSchema.shape.title.safeParse(title);
-        if (!parsed.success) {
-          setError(parsed.error.issues[0]?.message ?? strings.board.addCardFailed);
-          return;
-        }
-        setError(null);
-        create.mutate(parsed.data);
+        submit(false);
       }}
     >
       <Input
@@ -99,7 +177,7 @@ export function AddCard({
         aria-label={strings.board.addCardTo(columnName)}
         placeholder={strings.board.addCardPlaceholder}
         aria-invalid={error ? true : undefined}
-        disabled={create.isPending}
+        aria-describedby={error ? `add-card-error-${columnId}` : undefined}
         onChange={(event) => {
           setTitle(event.target.value);
           if (error) setError(null);
@@ -109,14 +187,17 @@ export function AddCard({
             event.preventDefault();
             setTitle("");
             close();
+          } else if (event.key === "Enter" && event.shiftKey) {
+            event.preventDefault();
+            submit(true);
           }
         }}
         onBlur={() => {
-          if (title.trim() === "" && !create.isPending) close();
+          if (title.trim() === "") close();
         }}
       />
       {error ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p id={`add-card-error-${columnId}`} role="alert" className="text-sm text-destructive">
           {error}
         </p>
       ) : null}

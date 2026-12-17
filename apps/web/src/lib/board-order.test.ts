@@ -1,6 +1,15 @@
 import type { Board, CardSummary } from "@vaaleant/shared";
 import { describe, expect, it } from "vitest";
-import { applyMove, columnItems, moveFromItems } from "./board-order";
+import {
+  applyColumnOrder,
+  applyMove,
+  bottomPosition,
+  columnItems,
+  columnMove,
+  moveFromItems,
+  moveToBottom,
+  pendingCard,
+} from "./board-order";
 
 function card(id: string, columnId: string, position: string): CardSummary {
   return {
@@ -67,5 +76,67 @@ describe("board order", () => {
     };
     const moved = applyMove(tied, { cardId: "z", columnId: "todo", afterId: "x", beforeId: "y" });
     expect(columnItems(moved).todo).toContain("z");
+  });
+});
+
+describe("column order and new cards (RIZ-99, RIZ-104, RIZ-106)", () => {
+  const three: Board = {
+    columns: [
+      { id: "a", name: "A" },
+      { id: "b", name: "B" },
+      { id: "c", name: "C" },
+    ],
+    cards: [card("x", "a", "a0"), card("y", "a", "a1")],
+    labels: [],
+  };
+
+  it("gives the new order and the neighbours of a moved column", () => {
+    expect(columnMove(three, "c", 0)).toEqual({
+      order: ["c", "a", "b"],
+      afterId: null,
+      beforeId: "a",
+    });
+    expect(columnMove(three, "a", 1)).toEqual({
+      order: ["b", "a", "c"],
+      afterId: "b",
+      beforeId: "c",
+    });
+    expect(columnMove(three, "a", 2)).toEqual({
+      order: ["b", "c", "a"],
+      afterId: "c",
+      beforeId: null,
+    });
+    expect(columnMove(three, "a", 0)).toBeNull();
+    expect(columnMove(three, "a", 3)).toBeNull();
+    expect(columnMove(three, "missing", 0)).toBeNull();
+    expect(applyColumnOrder(three, ["c", "a", "b"]).columns.map((column) => column.id)).toEqual([
+      "c",
+      "a",
+      "b",
+    ]);
+  });
+
+  it("puts a pending card at the bottom of its column, with no number yet", () => {
+    const pending = pendingCard(three, { tempId: "pending:1", columnId: "a", title: "Baru" });
+    expect(pending).toMatchObject({ id: "pending:1", number: 0, columnId: "a", title: "Baru" });
+    expect(pending.position > "a1").toBe(true);
+    expect(pendingCard(three, { tempId: "p", columnId: "b", title: "x" }).position).toBe(
+      bottomPosition(three, "b"),
+    );
+  });
+
+  it("moves a card to the bottom of another column", () => {
+    expect(moveToBottom(three, "x", "b")).toEqual({
+      cardId: "x",
+      columnId: "b",
+      afterId: null,
+      beforeId: null,
+    });
+    expect(moveToBottom(three, "y", "a")).toEqual({
+      cardId: "y",
+      columnId: "a",
+      afterId: "x",
+      beforeId: null,
+    });
   });
 });

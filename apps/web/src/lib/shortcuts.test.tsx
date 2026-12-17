@@ -54,7 +54,24 @@ describe("matchShortcut", () => {
     expect(matchShortcut(press("c", { ctrlKey: true }), idle, all)).toBeNull();
     expect(matchShortcut(press("c", { altKey: true }), idle, all)).toBeNull();
     expect(matchShortcut(press("[", { ctrlKey: true }), idle, all)).toBeNull();
-    expect(matchShortcut(press("k"), idle, all)).toBeNull();
+    // K alone is never the palette.
+    expect(matchShortcut(press("k"), idle, (id) => id === "palette")).toBeNull();
+  });
+
+  it("runs J, K and Ctrl/Cmd+. in the card panel, never while typing (RIZ-105, RIZ-108)", () => {
+    const panel = { ...idle, dialogOpen: true };
+    expect(matchShortcut(press("j"), panel, all)).toEqual({ run: "nextCard" });
+    expect(matchShortcut(press("k"), panel, all)).toEqual({ run: "previousCard" });
+    expect(matchShortcut(press(".", { ctrlKey: true }), panel, all)).toEqual({
+      run: "copyCardId",
+    });
+    expect(matchShortcut(press(".", { metaKey: true }), idle, all)).toEqual({ run: "copyCardId" });
+    const typing = { ...panel, typing: true };
+    expect(matchShortcut(press("j"), typing, all)).toBeNull();
+    expect(matchShortcut(press("k"), typing, all)).toBeNull();
+    expect(matchShortcut(press(".", { ctrlKey: true }), typing, all)).toBeNull();
+    // Ctrl+K stays the palette, also inside the panel.
+    expect(matchShortcut(press("k", { ctrlKey: true }), panel, all)).toEqual({ run: "palette" });
   });
 
   it("accepts ? and / with or without Shift, since keyboard layouts differ", () => {

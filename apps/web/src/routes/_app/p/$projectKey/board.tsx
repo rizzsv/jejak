@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { formatCardRef } from "@vaaleant/shared";
 import { SearchX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BoardView } from "@/components/board/board-view";
@@ -17,14 +18,16 @@ import { ResumeBanner } from "@/components/resume-banner";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
-import { boardSearchSchema } from "@/lib/board-search";
+import { byPosition } from "@/lib/board-order";
+import { boardSearchSchema, cardNumberFromParam } from "@/lib/board-search";
+import { copyCardId } from "@/lib/copy-card-id";
 import { boardQuery, projectQuery } from "@/lib/queries";
 import { useShortcut } from "@/lib/shortcuts";
 import { strings } from "@/strings";
 
 /*
- * Board (RIZ-99 to RIZ-106): the resume banner, filters, the five columns and the card panel.
- * The open card and the filters are URL search params, so every view can be reloaded.
+ * Board (RIZ-99 to RIZ-109): the resume banner, filters, the columns and the card panel. The open
+ * card (`?card=JJK-12`) and the filters are URL search params, so every view can be reloaded.
  */
 export const Route = createFileRoute("/_app/p/$projectKey/board")({
   validateSearch: boardSearchSchema,
@@ -46,9 +49,55 @@ function BoardPage() {
 
   const filters: BoardFilters = { q: search.q, label: search.label, priority: search.priority };
   const filtering = hasFilters(filters);
-  const visible = filtering
-    ? board.cards.filter((card) => matchesFilters(card, filters, projectKey)).length
-    : board.cards.length;
+  const shown = filtering
+    ? board.cards.filter((card) => matchesFilters(card, filters, projectKey))
+    : board.cards;
+  const visible = shown.length;
+  const openNumber =
+    search.card === undefined ? undefined : cardNumberFromParam(search.card, projectKey);
+
+  const openCard = (number: number, replace = false) => {
+    void navigate({
+      search: (previous) => ({ ...previous, card: formatCardRef(projectKey, number) }),
+      replace,
+    });
+  };
+
+  // J / K (RIZ-105): the next or previous card of the open card's column, as the board shows it.
+  // Not while a menu, a select or a confirmation is open on top of the panel.
+  const stepCard = (direction: 1 | -1) => {
+    if (openNumber === undefined || openNumber === null) return;
+    if (document.querySelector("[role=alertdialog],[role=menu],[role=listbox]")) return;
+    const current = board.cards.find((card) => card.number === openNumber);
+    if (!current) return;
+    const column = shown
+      .filter((card) => card.columnId === current.columnId && card.number > 0)
+      .sort(byPosition);
+    const next = column[column.findIndex((card) => card.id === current.id) + direction];
+    if (next) openCard(next.number, true);
+  };
+  const panelOpen = openNumber !== undefined && openNumber !== null;
+  useShortcut(
+    "nextCard",
+    () => {
+      stepCard(1);
+    },
+    panelOpen,
+  );
+  useShortcut(
+    "previousCard",
+    () => {
+      stepCard(-1);
+    },
+    panelOpen,
+  );
+
+  // Ctrl+. / Cmd+. (RIZ-108): the open card's ID, or the card that has focus on the board.
+  useShortcut("copyCardId", () => {
+    const focused = document.activeElement?.closest<HTMLElement>("[data-card-number]");
+    const number = panelOpen ? openNumber : Number(focused?.dataset.cardNumber ?? Number.NaN);
+    if (Number.isInteger(number) && number > 0) void copyCardId(formatCardRef(projectKey, number));
+  });
 
   const setFilters = (next: BoardFilters) => {
     void navigate({
@@ -62,12 +111,15 @@ function BoardPage() {
     });
   };
 
-  // "C" opens "Tambah card" in the first column (RIZ-100, RIZ-97); "/" jumps to the card search.
+  // "C" opens "Tambah card" in the column that has focus, else the first one (RIZ-106, RIZ-97);
+  // "/" jumps to the card search.
   const firstColumnId = board.columns[0]?.id;
   useShortcut(
     "newCard",
     () => {
-      if (firstColumnId) setAddingColumnId(firstColumnId);
+      const focused = document.activeElement?.closest<HTMLElement>("[data-column-id]");
+      const columnId = focused?.dataset.columnId ?? firstColumnId;
+      if (columnId) setAddingColumnId(columnId);
     },
     !readOnly,
   );
@@ -123,15 +175,15 @@ function BoardPage() {
           addingColumnId={addingColumnId}
           onAddingColumnChange={setAddingColumnId}
           onOpenCard={(number) => {
-            void navigate({ search: (previous) => ({ ...previous, card: number }) });
+            openCard(number);
           }}
         />
       )}
 
-      {search.card !== undefined ? (
+      {openNumber !== undefined ? (
         <CardPanel
           projectKey={projectKey}
-          number={search.card}
+          number={openNumber}
           board={board}
           readOnly={readOnly}
           onClose={() => {

@@ -303,6 +303,16 @@
   transition-timing-function: var(--ease-out);
 }
 
+/*
+ * Long board columns (RIZ-102): the browser skips layout and paint of cards outside the viewport.
+ * 96px is a typical card height to reserve until a card has been rendered once; after that the
+ * browser remembers its real size ("auto").
+ */
+@utility card-lazy {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+}
+
 /* Minimum 44x44 hit area on touch screens without changing the desktop layout. */
 @utility tap-target {
   @media (pointer: coarse) {

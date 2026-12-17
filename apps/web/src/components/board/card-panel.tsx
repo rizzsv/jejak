@@ -6,14 +6,28 @@ import {
   tagColorSchema,
   updateCardInputSchema,
 } from "@vaaleant/shared";
+import { formatCardRef } from "@vaaleant/shared";
 import type { Board, CardDetail, TagColor, UpdateCardInput } from "@vaaleant/shared";
-import { Archive, FileText, Link2, Plus, SearchX, Tag, Trash2, X } from "lucide-react";
-import { useRef, useState } from "react";
+import {
+  Archive,
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  FileText,
+  Link2,
+  Plus,
+  SearchX,
+  Tag,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { api, ApiRequestError, send, unwrap } from "@/lib/api";
 import { byPosition } from "@/lib/board-order";
 import { cn } from "@/lib/cn";
+import { copyCardId } from "@/lib/copy-card-id";
 import { formatFullDate, formatRelativeDate } from "@/lib/format-date";
 import { cardQuery, documentsQuery } from "@/lib/queries";
 import { strings } from "@/strings";
@@ -31,13 +45,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { SidePanelContent } from "../ui/sheet";
 import { Textarea } from "../ui/textarea";
-import { LabelChip } from "./card-meta";
+import { formatDueDate, LabelChip } from "./card-meta";
 import { Icon } from "@/components/ui/icon";
 
 /**
  * Card detail (RIZ-105): a side panel on wide screens, full screen on phones. The URL holds the
- * card number (`?card=12`) so it survives reloads. Each field saves on its own (blur, Enter or
- * change); a failed save keeps the input and offers a retry.
+ * card ID (`?card=JJK-12`) so it survives reloads. Each field saves on its own: text a moment
+ * after typing stops (and on leaving the field), the rest on change. A failed save keeps the
+ * input and offers a retry. J and K open the next and previous card of the column (board route).
  */
 export function CardPanel({
   projectKey,
@@ -47,13 +62,21 @@ export function CardPanel({
   onClose,
 }: {
   projectKey: string;
-  number: number;
+  /** Null when the URL names no card of this project: the panel says "not found". */
+  number: number | null;
   board: Board;
   readOnly: boolean;
   onClose: () => void;
 }) {
-  const card = useQuery(cardQuery(projectKey, number));
-  const id = `${projectKey}-${String(number)}`;
+  const card = useQuery({ ...cardQuery(projectKey, number ?? 0), enabled: number !== null });
+  const id = number === null ? "" : formatCardRef(projectKey, number);
+  const notFound = (
+    <EmptyState
+      icon={SearchX}
+      title={strings.card.notFoundTitle}
+      body={strings.card.notFoundBody}
+    />
+  );
 
   return (
     <Dialog
@@ -67,13 +90,28 @@ export function CardPanel({
         onCloseAutoFocus={(event) => {
           // Back to the card on the board (the panel was opened from the URL, not a trigger).
           event.preventDefault();
+          if (number === null) return;
           document.querySelector<HTMLElement>(`[data-card-number="${String(number)}"]`)?.focus();
         }}
       >
         <header className="flex h-header shrink-0 items-center gap-2 border-b border-border px-4">
-          <DialogTitle className="font-mono text-sm font-medium text-muted-foreground">
-            {strings.card.panelLabel(id)}
+          <DialogTitle className="sr-only">
+            {number === null ? strings.card.notFoundTitle : strings.card.panelLabel(id)}
           </DialogTitle>
+          {number === null ? null : (
+            // Click the ID to copy it (RIZ-108); Ctrl+. (Cmd+.) does the same from anywhere.
+            <Button
+              variant="ghost"
+              size="sm"
+              className="font-mono text-muted-foreground"
+              aria-label={strings.card.copyId(id)}
+              title={strings.board.copyId}
+              onClick={() => void copyCardId(id)}
+            >
+              {id}
+              <Icon icon={Copy} />
+            </Button>
+          )}
           <DialogClose asChild>
             <Button
               variant="ghost"
@@ -86,15 +124,13 @@ export function CardPanel({
           </DialogClose>
         </header>
         <div className="flex-1 overflow-y-auto">
-          {card.isPending ? (
+          {number === null ? (
+            notFound
+          ) : card.isPending ? (
             <PanelSkeleton />
           ) : card.isError ? (
             card.error instanceof ApiRequestError && card.error.status === 404 ? (
-              <EmptyState
-                icon={SearchX}
-                title={strings.card.notFoundTitle}
-                body={strings.card.notFoundBody}
-              />
+              notFound
             ) : (
               <ErrorState
                 message={errorMessage(card.error, strings.card.loadError)}
@@ -336,6 +372,8 @@ function CardEditor({
         }}
       />
 
+      <ActivityField card={card} />
+
       {readOnly ? null : (
         <div className="flex flex-wrap gap-2 border-t border-border pt-4">
           <Button
@@ -405,14 +443,26 @@ function TitleField({
 }) {
   const [title, setTitle] = useState(card.title);
   const [error, setError] = useState<string | null>(null);
+  const saved = useRef(card.title);
+  const autosave = useAutosave((value: string) => {
+    if (value !== saved.current) {
+      saved.current = value;
+      onSave(value);
+    }
+  }, TEXT_SAVE_DELAY);
+  const valid = (value: string) => {
+    const parsed = updateCardInputSchema.shape.title.safeParse(value);
+    return parsed.success ? (parsed.data ?? null) : null;
+  };
   const commit = () => {
     const parsed = updateCardInputSchema.shape.title.safeParse(title);
     if (!parsed.success) {
+      autosave.cancel();
       setError(parsed.error.issues[0]?.message ?? null);
       return;
     }
     setError(null);
-    if (parsed.data !== undefined && parsed.data !== card.title) onSave(parsed.data);
+    autosave.flush();
   };
   return (
     <div className="flex flex-col gap-1">
@@ -429,7 +479,11 @@ function TitleField({
         aria-describedby={error ? "card-title-error" : undefined}
         className="min-h-0 resize-none border-transparent px-2 text-xl font-semibold hover:border-input focus:border-input"
         onChange={(event) => {
-          setTitle(event.target.value.replace(/\n/g, " "));
+          const next = event.target.value.replace(/\n/g, " ");
+          setTitle(next);
+          const value = valid(next);
+          if (value === null) autosave.cancel();
+          else autosave.schedule(value);
         }}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
@@ -632,6 +686,13 @@ function DescriptionField({
 }) {
   const [text, setText] = useState(card.description ?? "");
   const [mode, setMode] = useState<"write" | "preview">(card.description ? "preview" : "write");
+  const saved = useRef(card.description ?? "");
+  const autosave = useAutosave((value: string) => {
+    if (value !== saved.current) {
+      saved.current = value;
+      onSave(value);
+    }
+  }, TEXT_SAVE_DELAY);
   const area = useRef<HTMLTextAreaElement>(null);
   const showPreview = readOnly || mode === "preview";
 
@@ -681,14 +742,22 @@ function DescriptionField({
           className="font-mono text-sm"
           onChange={(event) => {
             setText(event.target.value);
+            autosave.schedule(event.target.value);
           }}
-          onBlur={() => {
-            if (text !== (card.description ?? "")) onSave(text);
-          }}
+          onBlur={autosave.flush}
         />
       )}
     </Section>
   );
+}
+
+type Direction = "up" | "down";
+interface ChecklistMove {
+  itemId: string;
+  /** Item ids in their new order, for the optimistic list. */
+  order: string[];
+  afterId: string | null;
+  beforeId: string | null;
 }
 
 function ChecklistField({
@@ -738,6 +807,76 @@ function ChecklistField({
     },
   });
 
+  // Reorder (RIZ-105): the item moves at once; the server writes one fractional key between its
+  // new neighbours, and a failed save puts the list back. Focus stays on the moved item.
+  const detailKey = cardQuery(projectKey, card.number).queryKey;
+  const listRef = useRef<HTMLUListElement>(null);
+  const [focusAfterMove, setFocusAfterMove] = useState<{
+    itemId: string;
+    dir: Direction;
+    index: number;
+  } | null>(null);
+  const reorderKey = ["checklist-reorder", card.id];
+  const reorder = useMutation({
+    mutationKey: reorderKey,
+    mutationFn: ({ itemId, afterId, beforeId }: ChecklistMove) =>
+      unwrap(
+        checklist[":itemId"].$patch({ param: { ...param, itemId }, json: { afterId, beforeId } }),
+      ),
+    onMutate: async ({ order }: ChecklistMove) => {
+      await queryClient.cancelQueries({ queryKey: detailKey });
+      const previous = queryClient.getQueryData(detailKey);
+      queryClient.setQueryData(detailKey, (current) => {
+        if (current === undefined) return current;
+        const byId = new Map(current.checklistItems.map((item) => [item.id, item]));
+        const checklistItems = order.flatMap((itemId) => byId.get(itemId) ?? []);
+        return { ...current, checklistItems };
+      });
+      return { previous };
+    },
+    onError: (failure, _move, context) => {
+      if (context?.previous !== undefined) queryClient.setQueryData(detailKey, context.previous);
+      toast.error(errorMessage(failure, strings.card.actionFailed), { duration: Infinity });
+    },
+    // Moves made in quick succession refetch once, after the last one, so the list never jumps
+    // back to an order the server has already left.
+    onSettled: async () => {
+      if (queryClient.isMutating({ mutationKey: reorderKey }) <= 1) await refresh();
+    },
+  });
+  const move = (index: number, dir: Direction) => {
+    const ids = card.checklistItems.map((item) => item.id);
+    const target = dir === "up" ? index - 1 : index + 1;
+    const itemId = ids[index];
+    if (itemId === undefined || target < 0 || target >= ids.length) return;
+    const order = ids.filter((other) => other !== itemId);
+    order.splice(target, 0, itemId);
+    setFocusAfterMove({ itemId, dir, index: target });
+    reorder.mutate({
+      itemId,
+      order,
+      afterId: order[target - 1] ?? null,
+      beforeId: order[target + 1] ?? null,
+    });
+  };
+  useEffect(() => {
+    if (focusAfterMove === null) return;
+    // Wait for the list to show the item in its new place (the optimistic update is async), or
+    // for the save to fail and put it back.
+    const index = card.checklistItems.findIndex((item) => item.id === focusAfterMove.itemId);
+    if (index !== focusAfterMove.index && reorder.isPending) return;
+    // At an end the pressed button turns off, so focus goes to the other one of the same item.
+    const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>(
+      `[data-checklist-item="${focusAfterMove.itemId}"] [data-move]`,
+    );
+    const list = buttons === undefined ? [] : [...buttons];
+    const next =
+      list.find((button) => button.dataset.move === focusAfterMove.dir && !button.disabled) ??
+      list.find((button) => !button.disabled);
+    next?.focus();
+    setFocusAfterMove(null);
+  }, [focusAfterMove, card.checklistItems, reorder.isPending]);
+
   const done = card.checklistItems.filter((item) => item.done).length;
   const total = card.checklistItems.length;
 
@@ -754,10 +893,11 @@ function ChecklistField({
       }
     >
       {total > 0 ? (
-        <ul className="flex flex-col">
-          {card.checklistItems.map((item) => (
+        <ul ref={listRef} className="flex flex-col">
+          {card.checklistItems.map((item, index) => (
             <li
               key={item.id}
+              data-checklist-item={item.id}
               className="group flex items-center gap-2 rounded-md px-1 hover:bg-muted"
             >
               <label className="flex tap-target min-h-control-sm flex-1 cursor-pointer items-center gap-2">
@@ -777,6 +917,38 @@ function ChecklistField({
                   {item.text}
                 </span>
               </label>
+              {readOnly || total < 2 ? null : (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    data-move="up"
+                    aria-label={strings.card.moveItemUp(item.text)}
+                    title={strings.card.moveUp}
+                    disabled={index === 0}
+                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 coarse:opacity-100"
+                    onClick={() => {
+                      move(index, "up");
+                    }}
+                  >
+                    <Icon icon={ArrowUp} />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    data-move="down"
+                    aria-label={strings.card.moveItemDown(item.text)}
+                    title={strings.card.moveDown}
+                    disabled={index === total - 1}
+                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 coarse:opacity-100"
+                    onClick={() => {
+                      move(index, "down");
+                    }}
+                  >
+                    <Icon icon={ArrowDown} />
+                  </Button>
+                </>
+              )}
               {readOnly ? null : (
                 <Button
                   variant="ghost"
@@ -933,5 +1105,102 @@ function PanelSkeleton() {
       <Skeleton className="h-control w-full" />
       <Skeleton className="h-12 w-full" />
     </div>
+  );
+}
+
+/** Text fields save this long after typing stops, and at once when the field is left. */
+const TEXT_SAVE_DELAY = 800;
+
+/**
+ * Debounced save for a text field (RIZ-105). `schedule` restarts the timer, `flush` saves now,
+ * `cancel` drops a pending value. Leaving the panel or switching cards (J/K) flushes too, so no
+ * typed text is lost.
+ */
+function useAutosave(save: (value: string) => void, delay: number) {
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const pending = useRef<string | null>(null);
+  const latest = useRef(save);
+  useLayoutEffect(() => {
+    latest.current = save;
+  });
+  const flush = useCallback(() => {
+    clearTimeout(timer.current);
+    const value = pending.current;
+    pending.current = null;
+    if (value !== null) latest.current(value);
+  }, []);
+  const schedule = useCallback(
+    (value: string) => {
+      pending.current = value;
+      clearTimeout(timer.current);
+      timer.current = setTimeout(flush, delay);
+    },
+    [flush, delay],
+  );
+  const cancel = useCallback(() => {
+    clearTimeout(timer.current);
+    pending.current = null;
+  }, []);
+  useEffect(() => flush, [flush]);
+  return { schedule, flush, cancel };
+}
+
+type HistoryEntry =
+  | { kind: "activity"; item: CardDetail["activity"][number] }
+  | { kind: "commit"; item: CardDetail["commits"][number] };
+
+function activityText(entry: CardDetail["activity"][number]) {
+  const priority = (value: string | null) =>
+    cardPrioritySchema.safeParse(value).success
+      ? strings.priority[cardPrioritySchema.parse(value)]
+      : strings.priority.none;
+  switch (entry.type) {
+    case "created":
+      return strings.card.activityCreated(entry.to);
+    case "moved":
+      return strings.card.activityMoved(entry.from, entry.to);
+    case "priority":
+      return strings.card.activityPriority(priority(entry.from), priority(entry.to));
+    case "due":
+      if (entry.from === null) return strings.card.activityDueSet(formatDueDate(entry.to ?? ""));
+      if (entry.to === null) return strings.card.activityDueCleared(formatDueDate(entry.from));
+      return strings.card.activityDueChanged(formatDueDate(entry.from), formatDueDate(entry.to));
+    case "archived":
+      return strings.card.activityArchived;
+  }
+}
+
+/** "Aktivitas" (RIZ-109): what happened to the card and the commits that link it, newest first. */
+function ActivityField({ card }: { card: CardDetail }) {
+  const entries: HistoryEntry[] = [
+    ...card.activity.map((item): HistoryEntry => ({ kind: "activity", item })),
+    ...card.commits.map((item): HistoryEntry => ({ kind: "commit", item })),
+  ].sort((a, b) => b.item.createdAt.localeCompare(a.item.createdAt));
+
+  return (
+    <Section id="card-activity" title={strings.card.activity}>
+      {entries.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{strings.card.noActivity}</p>
+      ) : (
+        <ol className="flex flex-col gap-2">
+          {entries.map((entry) => (
+            <li key={`${entry.kind}-${entry.item.id}`} className="flex flex-col text-sm">
+              <span className="line-clamp-3 break-words text-foreground">
+                {entry.kind === "commit"
+                  ? strings.card.activityCommit(entry.item.done)
+                  : activityText(entry.item)}
+              </span>
+              <time
+                dateTime={entry.item.createdAt}
+                title={formatFullDate(entry.item.createdAt)}
+                className="text-xs text-muted-foreground"
+              >
+                {formatRelativeDate(entry.item.createdAt)}
+              </time>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Section>
   );
 }

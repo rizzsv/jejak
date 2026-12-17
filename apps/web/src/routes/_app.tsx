@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Outlet, redirect, useNavigate } from "@tanstack/react-router";
-import { Keyboard, LayoutList, Menu, PanelLeft, Plus, Settings } from "lucide-react";
+import { createFileRoute, Outlet, redirect, useNavigate, useParams } from "@tanstack/react-router";
+import { Keyboard, LayoutList, Menu, PanelLeft, Plus, Settings, SquarePlus } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { CommandMenu, THEME_ICONS } from "@/components/command-menu";
 import { CreateProjectDialog } from "@/components/create-project-dialog";
+import { NewCardDialog } from "@/components/new-card-dialog";
 import { ShortcutsDialog } from "@/components/shortcuts-dialog";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -47,6 +48,8 @@ function AppShell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [creatingProject, setCreatingProject] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [creatingCard, setCreatingCard] = useState(false);
+  const { projectKey } = useParams({ strict: false });
 
   const openPalette = useCallback(() => {
     setDrawerOpen(false);
@@ -64,6 +67,10 @@ function AppShell() {
       },
       openShortcuts: () => {
         setShortcutsOpen(true);
+      },
+      openNewCard: () => {
+        setDrawerOpen(false);
+        setCreatingCard(true);
       },
     }),
     [openPalette],
@@ -136,6 +143,14 @@ function AppShell() {
         <CommandMenu open={paletteOpen} onOpenChange={setPaletteOpen} />
         <CreateProjectDialog open={creatingProject} onOpenChange={setCreatingProject} />
         <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+        {creatingCard ? (
+          <NewCardDialog
+            defaultProjectKey={projectKey}
+            onClose={() => {
+              setCreatingCard(false);
+            }}
+          />
+        ) : null}
       </div>
     </AppActionsContext.Provider>
   );
@@ -144,10 +159,12 @@ function AppShell() {
 /** Commands available everywhere: go to a project, dashboard or settings, create, theme (RIZ-96). */
 function useGlobalCommands({
   openCreateProject,
+  openNewCard,
   openShortcuts,
   toggleSidebar,
 }: {
   openCreateProject: () => void;
+  openNewCard: () => void;
   openShortcuts: () => void;
   toggleSidebar: () => void;
 }) {
@@ -184,6 +201,14 @@ function useGlobalCommands({
       group: "create",
       icon: <Icon icon={Plus} />,
       run: openCreateProject,
+    },
+    // Card baru (RIZ-106): pick the project and column in the dialog; works from any screen.
+    {
+      id: "new-card",
+      label: strings.command.newCard,
+      group: "create",
+      icon: <Icon icon={SquarePlus} />,
+      run: openNewCard,
     },
     ...THEMES.map((theme): AppCommand => ({
       id: `theme-${theme}`,

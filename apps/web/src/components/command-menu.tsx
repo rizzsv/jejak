@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
-import { FileText, History, Kanban, Monitor, Moon, Sun } from "lucide-react";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import { formatCardRef, parseCardRef } from "@vaaleant/shared";
+import { FileText, History, Kanban, Monitor, Moon, SquareKanban, Sun } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { COMMAND_GROUP_ORDER, SEARCH_GROUP_ORDER, useCommands } from "@/lib/commands";
 import type { CommandGroup } from "@/lib/commands";
+import { api, unwrap } from "@/lib/api";
 import { projectQuery } from "@/lib/queries";
 import { shortcutKeys } from "@/lib/shortcuts";
 import type { ShortcutId } from "@/lib/shortcuts";
@@ -19,6 +21,7 @@ import {
   CommandItem,
   CommandList,
 } from "./ui/command";
+import { Icon } from "./ui/icon";
 import { Kbd } from "./ui/misc";
 
 export const PROJECT_TABS = [
@@ -72,6 +75,21 @@ export function CommandMenu({
     enabled: projectKey !== undefined,
   });
   const [search, setSearch] = useState("");
+  const navigate = useNavigate();
+
+  // A card ID typed in the palette (RIZ-108): "JJK-12" (any case) finds that card among the
+  // user's projects and Enter opens its panel.
+  const ref = parseCardRef(search);
+  const cardRef = ref === null ? null : formatCardRef(ref.projectKey, ref.number);
+  const lookup = useQuery({
+    queryKey: ["card-ref", cardRef],
+    queryFn: () =>
+      unwrap(api.api.v1.cards["by-number"][":ref"].$get({ param: { ref: cardRef ?? "" } })),
+    enabled: open && cardRef !== null,
+    retry: false,
+    staleTime: 30 * 1000,
+  });
+  const found = cardRef !== null && lookup.data ? lookup.data : null;
 
   const changeOpen = (next: boolean) => {
     if (!next) setSearch(""); // every opening starts from an empty query
@@ -100,7 +118,32 @@ export function CommandMenu({
             onValueChange={setSearch}
           />
           <CommandList>
-            <CommandEmpty>{strings.command.empty}</CommandEmpty>
+            <CommandEmpty>
+              {cardRef !== null && lookup.isFetching
+                ? strings.command.findingCard(cardRef)
+                : strings.command.empty}
+            </CommandEmpty>
+            {found ? (
+              <CommandGroupList heading={strings.command.cardGroup}>
+                <CommandItem
+                  value={`${formatCardRef(found.projectKey, found.number)} ${found.title}`}
+                  onSelect={() => {
+                    changeOpen(false);
+                    void navigate({
+                      to: "/p/$projectKey/board",
+                      params: { projectKey: found.projectKey },
+                      search: { card: formatCardRef(found.projectKey, found.number) },
+                    });
+                  }}
+                >
+                  <Icon icon={SquareKanban} />
+                  <span className="truncate">{found.title}</span>
+                  <span className="ml-auto shrink-0 font-mono text-xs text-muted-foreground">
+                    {formatCardRef(found.projectKey, found.number)}
+                  </span>
+                </CommandItem>
+              </CommandGroupList>
+            ) : null}
             {groupOrder.map((group) => {
               const items = commands.filter((command) => command.group === group);
               if (items.length === 0) return null;

@@ -1,44 +1,78 @@
 import {
+  closestCenter,
   closestCorners,
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
   TouchSensor,
-  useDroppable,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import type { Announcements, DragEndEvent, DragOverEvent, DragStartEvent } from "@dnd-kit/core";
+import type {
+  Announcements,
+  CollisionDetection,
+  DragEndEvent,
+  DragOverEvent,
+  DragStartEvent,
+} from "@dnd-kit/core";
 import {
   arrayMove,
+  horizontalListSortingStrategy,
   SortableContext,
   sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { Board, BoardColumn, Label } from "@vaaleant/shared";
-import { useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { formatCardRef } from "@vaaleant/shared";
+import type { Board, BoardColumn, CardSummary, Label } from "@vaaleant/shared";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, unwrap } from "@/lib/api";
-import { applyMove, columnItems, moveFromItems } from "@/lib/board-order";
+import { applyMove, columnItems, moveFromItems, moveToBottom } from "@/lib/board-order";
 import type { ColumnItems, Move } from "@/lib/board-order";
 import { cn } from "@/lib/cn";
+import { useReorderColumn } from "@/lib/column-actions";
 import { boardQuery } from "@/lib/queries";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { strings } from "@/strings";
 import { AddCard } from "./add-card";
-import { CardFace, cardClassName, SortableCard } from "./board-card";
+import { CARD_TRANSITION, CardFace, cardClassName, SortableCard } from "./board-card";
+import {
+  AddColumn,
+  BoardColumnView,
+  COLUMN_PREFIX,
+  COLUMN_SORT_PREFIX,
+  ColumnTabs,
+  DeleteColumnDialog,
+} from "./board-column";
 import { matchesFilters } from "./filter-bar";
 import type { BoardFilters } from "./filter-bar";
 
-const COLUMN_PREFIX = "column:";
+/** Above this many cards a column lets the browser skip cards off screen (RIZ-102). */
+const LAZY_COLUMN_SIZE = 100;
+
+type DragType = "card" | "column" | "column-body";
+
+function dragType(data: { current?: Record<string, unknown> | undefined } | undefined) {
+  return data?.current?.type as DragType | undefined;
+}
+
+/** Cards only collide with cards and column bodies; columns only with columns. */
+const collisionDetection: CollisionDetection = (args) => {
+  const draggingColumn = dragType(args.active.data) === "column";
+  const droppableContainers = args.droppableContainers.filter(
+    (container) => (dragType(container.data) === "column") === draggingColumn,
+  );
+  return draggingColumn
+    ? closestCenter({ ...args, droppableContainers })
+    : closestCorners({ ...args, droppableContainers });
+};
 
 /**
- * Columns and cards (RIZ-102, RIZ-103). While dragging, the order lives in local state; on drop
- * the card is moved optimistically and one request writes one row. A failed move puts the card
- * back and says so. Dragging is off while filters hide cards, because the neighbours of a drop
- * would be wrong.
+ * Columns and cards (RIZ-102 to RIZ-104). While a card is dragged its order lives in local state;
+ * on drop the card moves optimistically and one request writes it. A failed move puts the card
+ * back and says so. Columns are reordered by their handle the same way. Dragging cards is off
+ * while filters hide cards, because the neighbours of a drop would be wrong.
  */
 export function BoardView({
   board,
@@ -60,24 +94,39 @@ export function BoardView({
   onOpenCard: (number: number) => void;
 }) {
   const queryClient = useQueryClient();
+  const reducedMotion = useReducedMotion();
+  const reorderColumn = useReorderColumn(projectKey);
   const [dragItems, setDragItems] = useState<ColumnItems | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<BoardColumn | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const [focusTarget, setFocusTarget] = useState<{ number: number; columnId: string } | null>(null);
+  const [visibleColumn, setVisibleColumn] = useState<string | null>(board.columns[0]?.id ?? null);
+  const scroller = useRef<HTMLDivElement>(null);
+
   const items = dragItems ?? columnItems(board);
   const cardsById = useMemo(() => new Map(board.cards.map((card) => [card.id, card])), [board]);
   const labels = useMemo(
     () => new Map<string, Label>(board.labels.map((label) => [label.id, label])),
     [board],
   );
+  const totals = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const card of board.cards) counts.set(card.columnId, (counts.get(card.columnId) ?? 0) + 1);
+    return counts;
+  }, [board]);
   const firstRun = !readOnly && board.cards.length === 0;
   const columnName = (id: string) => board.columns.find((column) => column.id === id)?.name ?? "";
   const cardName = (id: string | number) => {
     const card = cardsById.get(String(id));
-    return card ? `${projectKey}-${String(card.number)}` : "";
+    return card ? formatCardRef(projectKey, card.number) : "";
   };
   const dragDisabled = readOnly || filtering;
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    // Mouse and touch apart (not PointerSensor): a finger only drags after a long press, so a
+    // swipe scrolls the board instead of picking up a card (RIZ-103).
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
@@ -113,24 +162,84 @@ export function BoardView({
 
   /** Optimistic move: the snapshot is taken before the cache changes, so a failure restores it. */
   function commitMove(change: Move) {
-    const previous = queryClient.getQueryData(boardKey) ?? board;
+    const previous = queryClient.getQueryData<Board>(boardKey) ?? board;
     queryClient.setQueryData(boardKey, applyMove(previous, change));
     move.mutate({ change, previous });
   }
 
+  // Shift+Left/Right on a card (RIZ-103): to the bottom of the next column, focus stays with it.
+  const moveCardColumn = (card: CardSummary, direction: -1 | 1) => {
+    const index = board.columns.findIndex((column) => column.id === card.columnId);
+    const target = board.columns[index + direction];
+    if (index === -1 || target === undefined) return;
+    commitMove(moveToBottom(board, card.id, target.id));
+    setAnnouncement(strings.board.announceMovedTo(cardName(card.id), target.name));
+    setFocusTarget({ number: card.number, columnId: target.id });
+  };
+
+  // The card remounts in its new column a render after the cache changes, so focus waits for it
+  // there; a failed move (rolled back) gives up after a second.
+  useEffect(() => {
+    if (focusTarget === null) return undefined;
+    const element = document.querySelector<HTMLElement>(
+      `[data-column-id="${focusTarget.columnId}"] [data-card-number="${String(focusTarget.number)}"]`,
+    );
+    if (element) {
+      element.focus();
+      setFocusTarget(null);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      setFocusTarget(null);
+    }, 1000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [focusTarget, board]);
+
+  // The tab of the column on screen is "current" on phones (RIZ-102).
+  useEffect(() => {
+    const root = scroller.current;
+    if (!root || typeof IntersectionObserver === "undefined") return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const shown = entries.find((entry) => entry.isIntersecting);
+        const id = (shown?.target as HTMLElement | undefined)?.dataset.columnId;
+        if (id) setVisibleColumn(id);
+      },
+      { root, threshold: 0.6 },
+    );
+    root.querySelectorAll("[data-column-id]").forEach((section) => {
+      observer.observe(section);
+    });
+    return () => {
+      observer.disconnect();
+    };
+  }, [board.columns]);
+
+  const showColumn = (columnId: string) => {
+    setVisibleColumn(columnId);
+    scroller.current?.querySelector(`[data-column-id="${columnId}"]`)?.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      inline: "start",
+      block: "nearest",
+    });
+  };
+
   const containerOf = (id: string, current: ColumnItems) => {
     if (id.startsWith(COLUMN_PREFIX)) return id.slice(COLUMN_PREFIX.length);
+    if (id.startsWith(COLUMN_SORT_PREFIX)) return id.slice(COLUMN_SORT_PREFIX.length);
     return Object.keys(current).find((column) => current[column]?.includes(id));
   };
 
   const onDragStart = ({ active }: DragStartEvent) => {
     setActiveId(String(active.id));
-    setDragItems(columnItems(board));
+    if (dragType(active.data) !== "column") setDragItems(columnItems(board));
   };
 
   // Crossing into another column moves the card there right away, so the list makes room.
   const onDragOver = ({ active, over }: DragOverEvent) => {
-    if (!over) return;
+    if (!over || dragType(active.data) === "column") return;
     setDragItems((current) => {
       if (!current) return current;
       const activeKey = String(active.id);
@@ -154,6 +263,14 @@ export function BoardView({
   };
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (dragType(active.data) === "column") {
+      const id = String(active.id).slice(COLUMN_SORT_PREFIX.length);
+      const target = over ? containerOf(String(over.id), items) : undefined;
+      const to = board.columns.findIndex((column) => column.id === target);
+      if (to !== -1) reorderColumn(id, to);
+      finish();
+      return;
+    }
     const current = dragItems;
     if (!current || !over) {
       finish();
@@ -173,31 +290,50 @@ export function BoardView({
     finish();
   };
 
+  const isColumn = (id: string | number) => String(id).startsWith(COLUMN_SORT_PREFIX);
+  const columnOf = (id: string | number) => columnName(String(id).slice(COLUMN_SORT_PREFIX.length));
   const announcements: Announcements = {
-    onDragStart: ({ active }) => strings.board.announcePickUp(cardName(active.id)),
-    onDragOver: ({ active, over }) =>
-      over
-        ? strings.board.announceOver(
-            cardName(active.id),
-            columnName(containerOf(String(over.id), items) ?? ""),
-          )
-        : undefined,
-    onDragEnd: ({ active, over }) =>
-      over
+    onDragStart: ({ active }) =>
+      isColumn(active.id)
+        ? strings.board.announceColumnPickUp(columnOf(active.id))
+        : strings.board.announcePickUp(cardName(active.id)),
+    onDragOver: ({ active, over }) => {
+      if (!over) return undefined;
+      const target = columnName(containerOf(String(over.id), items) ?? "");
+      return isColumn(active.id)
+        ? strings.board.announceColumnOver(columnOf(active.id), target)
+        : strings.board.announceOver(cardName(active.id), target);
+    },
+    onDragEnd: ({ active, over }) => {
+      if (isColumn(active.id)) {
+        return over
+          ? strings.board.announceColumnDrop(columnOf(active.id))
+          : strings.board.announceColumnCancel(columnOf(active.id));
+      }
+      return over
         ? strings.board.announceDrop(
             cardName(active.id),
             columnName(containerOf(String(over.id), items) ?? ""),
           )
+        : strings.board.announceCancel(cardName(active.id));
+    },
+    onDragCancel: ({ active }) =>
+      isColumn(active.id)
+        ? strings.board.announceColumnCancel(columnOf(active.id))
         : strings.board.announceCancel(cardName(active.id)),
-    onDragCancel: ({ active }) => strings.board.announceCancel(cardName(active.id)),
   };
 
   const activeCard = activeId ? cardsById.get(activeId) : undefined;
+  const visibleIds = (columnId: string) =>
+    (items[columnId] ?? []).filter((id) => {
+      const card = cardsById.get(id);
+      return card !== undefined && (!filtering || matchesFilters(card, filters, projectKey));
+    });
 
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={collisionDetection}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDragEnd={onDragEnd}
@@ -207,110 +343,124 @@ export function BoardView({
         screenReaderInstructions: { draggable: strings.board.dragInstructions },
       }}
     >
+      <div className="px-4 md:px-6">
+        <ColumnTabs
+          columns={board.columns}
+          counts={new Map(board.columns.map((column) => [column.id, visibleIds(column.id).length]))}
+          active={visibleColumn}
+          onSelect={showColumn}
+        />
+      </div>
       <div
+        ref={scroller}
         data-scroll-restoration-id="board-columns"
         className="relative flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 md:snap-none md:px-6"
         aria-label={strings.board.label}
         role="region"
       >
-        {board.columns.map((column, index) => {
-          const ids = (items[column.id] ?? []).filter((id) => {
-            const card = cardsById.get(id);
-            return card !== undefined && (!filtering || matchesFilters(card, filters, projectKey));
-          });
-          return (
-            <Column key={column.id} column={column} ids={ids} count={ids.length}>
-              {ids.map((id) => {
-                const card = cardsById.get(id);
-                if (!card) return null;
-                return (
-                  <SortableCard
-                    key={id}
-                    card={card}
+        <SortableContext
+          items={board.columns.map((column) => `${COLUMN_SORT_PREFIX}${column.id}`)}
+          strategy={horizontalListSortingStrategy}
+        >
+          {board.columns.map((column, index) => {
+            const ids = visibleIds(column.id);
+            const lazy = ids.length > LAZY_COLUMN_SIZE;
+            return (
+              <BoardColumnView
+                key={column.id}
+                column={column}
+                index={index}
+                columnCount={board.columns.length}
+                projectKey={projectKey}
+                ids={ids}
+                total={totals.get(column.id) ?? 0}
+                filtering={filtering}
+                readOnly={readOnly}
+                onMove={(to) => {
+                  reorderColumn(column.id, to);
+                }}
+                onDelete={() => {
+                  setDeleting(column);
+                }}
+              >
+                {ids.map((id) => {
+                  const card = cardsById.get(id);
+                  if (!card) return null;
+                  return (
+                    <SortableCard
+                      key={id}
+                      card={card}
+                      projectKey={projectKey}
+                      labels={labels}
+                      dragDisabled={dragDisabled}
+                      lazy={lazy}
+                      onOpen={() => {
+                        onOpenCard(card.number);
+                      }}
+                      onMoveColumn={(direction) => {
+                        moveCardColumn(card, direction);
+                      }}
+                    />
+                  );
+                })}
+                {ids.length === 0 && !filtering ? (
+                  <p className="px-1 py-2 text-sm text-muted-foreground">
+                    {firstRun && index === 0 ? (
+                      // First-run hint (RIZ-98): only while the whole board is empty.
+                      <>
+                        <span className="coarse:hidden">{strings.hints.boardAddCard}</span>
+                        <span className="hidden coarse:inline">{strings.board.emptyColumn}</span>
+                      </>
+                    ) : (
+                      strings.board.emptyColumn
+                    )}
+                  </p>
+                ) : null}
+                {readOnly ? null : (
+                  <AddCard
                     projectKey={projectKey}
-                    labels={labels}
-                    dragDisabled={dragDisabled}
-                    onOpen={() => {
-                      onOpenCard(card.number);
+                    columnId={column.id}
+                    columnName={column.name}
+                    open={addingColumnId === column.id}
+                    onOpenChange={(open) => {
+                      onAddingColumnChange(open ? column.id : null);
                     }}
+                    onOpenCard={onOpenCard}
                   />
-                );
-              })}
-              {ids.length === 0 && !filtering ? (
-                <p className="px-1 py-2 text-sm text-muted-foreground">
-                  {firstRun && index === 0 ? (
-                    // First-run hint (RIZ-98): only while the whole board is empty.
-                    <>
-                      <span className="coarse:hidden">{strings.hints.boardAddCard}</span>
-                      <span className="hidden coarse:inline">{strings.board.emptyColumn}</span>
-                    </>
-                  ) : (
-                    strings.board.emptyColumn
-                  )}
-                </p>
-              ) : null}
-              {readOnly ? null : (
-                <AddCard
-                  projectKey={projectKey}
-                  columnId={column.id}
-                  columnName={column.name}
-                  open={addingColumnId === column.id}
-                  onOpenChange={(open) => {
-                    onAddingColumnChange(open ? column.id : null);
-                  }}
-                />
-              )}
-            </Column>
-          );
-        })}
+                )}
+              </BoardColumnView>
+            );
+          })}
+        </SortableContext>
+        {readOnly ? null : <AddColumn projectKey={projectKey} columnCount={board.columns.length} />}
       </div>
-      <DragOverlay>
+      <DragOverlay
+        dropAnimation={
+          reducedMotion
+            ? null
+            : { duration: CARD_TRANSITION.duration, easing: CARD_TRANSITION.easing }
+        }
+      >
         {activeCard ? (
           <div className={cn(cardClassName, "cursor-grabbing border-input shadow-md")}>
             <CardFace card={activeCard} projectKey={projectKey} labels={labels} />
           </div>
         ) : null}
       </DragOverlay>
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+      {deleting ? (
+        <DeleteColumnDialog
+          projectKey={projectKey}
+          column={deleting}
+          columns={board.columns}
+          cardCount={totals.get(deleting.id) ?? 0}
+          onClose={() => {
+            setDeleting(null);
+          }}
+        />
+      ) : null}
     </DndContext>
-  );
-}
-
-function Column({
-  column,
-  ids,
-  count,
-  children,
-}: {
-  column: BoardColumn;
-  ids: string[];
-  count: number;
-  children: ReactNode;
-}) {
-  const { setNodeRef, isOver } = useDroppable({ id: `${COLUMN_PREFIX}${column.id}` });
-  const headingId = `column-${column.id}`;
-  return (
-    <section
-      aria-labelledby={headingId}
-      className="flex w-column-mobile shrink-0 snap-start flex-col gap-2 rounded-lg bg-surface p-2 sm:w-column"
-    >
-      <h2 id={headingId} className="flex items-center gap-2 px-1 pt-1 text-sm font-medium">
-        {column.name}
-        <span className="text-muted-foreground">
-          <span aria-hidden="true">{count}</span>
-          <span className="sr-only">, {strings.board.cardCount(count)}</span>
-        </span>
-      </h2>
-      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <div
-          ref={setNodeRef}
-          className={cn(
-            "flex min-h-12 flex-col gap-2 rounded-md transition-fast",
-            isOver && "bg-muted",
-          )}
-        >
-          {children}
-        </div>
-      </SortableContext>
-    </section>
   );
 }

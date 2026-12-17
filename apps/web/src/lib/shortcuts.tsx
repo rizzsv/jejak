@@ -65,8 +65,42 @@ export const SHORTCUTS = {
     label: "Commit progress",
     group: "project",
   },
-  newCard: { kind: "key", key: "c", label: "Card baru di kolom pertama", group: "board" },
+  newCard: {
+    kind: "key",
+    key: "c",
+    label: "Card baru di kolom yang dipilih, atau kolom pertama",
+    group: "board",
+  },
   filter: { kind: "key", key: "/", label: "Cari card di board", group: "board" },
+  moveCard: {
+    kind: "info",
+    display: ["Shift", "←", "→"],
+    label: "Pindahkan card yang dipilih ke kolom sebelah",
+    group: "board",
+  },
+  // J and K work inside the card panel, which is a dialog; never while typing in a field.
+  nextCard: {
+    kind: "key",
+    key: "j",
+    inDialogs: true,
+    label: "Card berikutnya di kolom yang sama",
+    group: "board",
+  },
+  previousCard: {
+    kind: "key",
+    key: "k",
+    inDialogs: true,
+    label: "Card sebelumnya di kolom yang sama",
+    group: "board",
+  },
+  copyCardId: {
+    kind: "key",
+    key: ".",
+    mod: true,
+    inDialogs: true,
+    label: "Salin ID card yang dibuka atau dipilih",
+    group: "board",
+  },
 } as const satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;
