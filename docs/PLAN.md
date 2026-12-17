@@ -327,6 +327,9 @@ Not built this session: project create/edit/archive UI and API, dashboard page, 
   10 per 15 minutes, and verifies about 12, over the 10 per minute; the sign-in helper waits out a
   429 on verification (`Retry-After`), but a send over the limit fails. A new spec that signs in,
   or a CI retry of one, needs a shared sign-in first (a setup project saving `storageState`).
+- **Keyboard drag has no e2e of its own (Phase 5).** Moving a card by keyboard is tested with
+  Shift+Left/Right; dnd-kit's keyboard sensor (Space, arrows, Space) and its announcements are
+  wired but not driven by a test yet.
 - **Not verifiable in this environment (Phase 5):** 60 fps scroll and drag with 200 cards on a real
   phone, long press on a real touch screen (the test drives Chromium touch events), and the
   board with a screen reader (NVDA, VoiceOver). These need the owner's devices.
